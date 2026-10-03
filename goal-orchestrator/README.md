@@ -251,8 +251,17 @@ follows [verification records](skills/goal-orchestrator/references/verification.
 missing sections, a body over 4,000 characters, and malformed `Command:`
 records are errors; a missing or bare `evidence` is a warning.
 
-Try a local copy with `claude --plugin-dir ./goal-orchestrator`; edits under
-`hooks/` reload while the session runs. Run the mod's tests with
+To try a local copy in any project, start Claude Code there with the absolute
+path to this folder; a relative path resolves against the folder you start in:
+
+```sh
+cd /path/to/your-project
+claude --plugin-dir /path/to/jay-marketplace/goal-orchestrator
+```
+
+If the marketplace version is also installed, disable it while you test
+(`/plugin disable goal-orchestrator@jay-marketplace`) so only one copy of the
+skill loads. Edits under `hooks/` reload while the session runs. Run the mod's tests with
 `claude plugin test ./goal-orchestrator`. After changing an example goal or
 `scripts/goal_parsing.py`, regenerate the parity fixtures with
 `python3 scripts/gen_mod_fixtures.py`.
