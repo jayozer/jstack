@@ -1,7 +1,7 @@
 {
   "name": "goal-orchestrator",
-  "description": "Turn broad work into a safe, measurable native Codex goal with explicit launch, selective delegation, and verified completion.",
-  "version": "2.1.0",
+  "description": "Turn broad work into a safe, measurable native Codex goal with explicit launch, selective delegation, and verified completion. In Claude Code, a mod shows goal state, lints /goal drafts, and stages the handover.",
+  "version": "2.2.0",
   "author": {
     "name": "Jay Ozer",
     "email": "jayozer@gmail.com"
@@ -9,5 +9,28 @@
   "homepage": "https://github.com/jayozer/jay-marketplace/tree/main/goal-orchestrator",
   "repository": "https://github.com/jayozer/jay-marketplace",
   "license": "MIT",
-  "keywords": ["codex", "goals", "subagents", "orchestration", "planning", "verification"]
+  "keywords": [
+    "codex",
+    "goals",
+    "subagents",
+    "orchestration",
+    "planning",
+    "verification",
+    "claude-code",
+    "mod"
+  ],
+  "types": "./types/index.d.ts",
+  "userConfig": {
+    "guard": {
+      "type": "string",
+      "title": "Draft-mode guard",
+      "description": "While the skill is in draft mode: off, warn in the band, or deny delegation and goal creation.",
+      "default": "warn",
+      "options": [
+        "off",
+        "warn",
+        "deny"
+      ]
+    }
+  }
 }

@@ -281,6 +281,22 @@ goal-orchestrator/
 6. The README says a handover is not an active goal, in the sense of
    `references/claude.md`.
 
+## Implementation notes
+
+Learned while building the prototype on 2.1.288:
+
+- `claude plugin validate` reads `$.state` references from source, so each
+  `atom({ plugin, key })` spells both as string literals, not a constant.
+- `<>…</>` draws as a column. A row of buttons is a plain array inside a
+  `Box flexDirection="row"`.
+- On mobile, branch on `e.surface === 'mobile'` rather than checking whether
+  the element table has `Select`.
+- A test's `$` has no `$.state`. Tests assert on what the band and pane draw,
+  and on what the mod asked of the test's stand-in hooks (prompt fills, status
+  lines, copies). Every engine call the mod makes needs a stand-in there.
+- `claude plugin test` and `claude plugin validate` run without a login, so CI
+  can run both.
+
 ## Open questions
 
 - Should the band show by default, or only the status line until the person

@@ -4,3 +4,5 @@ __pycache__/
 .venv/
 .env
 .worktrees/
+goal-orchestrator/.claude-plugin/types/
+goal-orchestrator/tsconfig.json

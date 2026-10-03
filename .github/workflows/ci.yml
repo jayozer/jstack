@@ -39,6 +39,10 @@ jobs:
         run: |
           PYTHONDONTWRITEBYTECODE=1 bash goal-orchestrator/scripts/smoke_test.sh
 
+      - name: Mod parity fixtures are current
+        run: |
+          PYTHONDONTWRITEBYTECODE=1 python3 goal-orchestrator/scripts/gen_mod_fixtures.py --check
+
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
@@ -50,3 +54,7 @@ jobs:
         run: |
           claude plugin validate .
           claude plugin validate ./goal-orchestrator
+
+      - name: Mod tests
+        run: |
+          claude plugin test ./goal-orchestrator

@@ -1,0 +1,382 @@
+// Goal block finder and lint. Pure: no `$`, so tests and the hooks share it.
+//
+// findGoalBlocks ports find_goal_block_records from scripts/goal_parsing.py
+// for the Claude runtime. Its `chars` must equal Python's raw_character_count,
+// which benchmark_goals.py holds to 4,000; hooks/lint.test.ts checks that
+// against fixtures the Python extractor writes. The rules come from
+// references/verification.md and scripts/verification_checks.py.
+
+import type { GoalCheck, GoalFinding, GoalSections, GoalSeverity } from '../types'
+
+export const GOAL_LIMIT = 4000
+
+const CLAUDE_SUBCOMMANDS = new Set(['clear', 'stop', 'off', 'reset', 'none', 'cancel'])
+const SECTION_HEADINGS = new Set([
+  'done when:',
+  'constraints:',
+  'verification:',
+  'if blocked:',
+  'decisions needed:',
+])
+const LEGACY_PREFIXES = ['done only when', 'constraints:', 'verification:', 'stop after']
+const BULLET_RE = /^(?:[-*+] |\d+\. )/
+const COMMAND_FIELDS = new Set(['command', 'cwd', 'expected_exit', 'evidence'])
+const BARE_EVIDENCE = new Set(['stdout', 'output', 'passes', 'full output', 'clean output'])
+// The authoring placeholders benchmark_goals.py reserves: [TEST COMMAND], <command>.
+const PLACEHOLDER_RE = /\[[A-Z][A-Z0-9 /_-]*\]|<[A-Za-z_][A-Za-z0-9 /_-]*>/g
+
+export type GoalBlock = {
+  /** Section lines joined, as Python's `block`. */
+  block: string
+  /** The body after `/goal `, blank lines and spacing kept. */
+  raw: string
+  chars: number
+  startLine: number
+  endLine: number
+  diagnostics: string[]
+}
+
+export type GoalLint = {
+  sections: GoalSections
+  checks: GoalCheck[]
+  findings: GoalFinding[]
+  errors: number
+  warnings: number
+}
+
+const isBullet = (line: string) => BULLET_RE.test(line)
+
+const stripBullet = (line: string) => line.replace(BULLET_RE, '')
+
+const isHeading = (line: string) => SECTION_HEADINGS.has(line.toLowerCase())
+
+const hasLegacyPrefix = (lower: string) => LEGACY_PREFIXES.some(prefix => lower.startsWith(prefix))
+
+/** A section name dressed as markdown ('### Done when:', '**Done when:**'). */
+function isSectionLike(line: string): boolean {
+  const lower = line.toLowerCase()
+  if (SECTION_HEADINGS.has(lower)) return false
+  const core = lower
+    .replace(/^#+\s*/, '')
+    .replace(/[*_`]+/g, '')
+    .trim()
+    .replace(/:+$/, '')
+  return SECTION_HEADINGS.has(`${core}:`)
+}
+
+function isPlainProse(line: string): boolean {
+  if (!line) return false
+  const lower = line.toLowerCase()
+  return !(
+    line.startsWith('```') ||
+    line.startsWith('#') ||
+    line.startsWith('/goal') ||
+    isBullet(line) ||
+    SECTION_HEADINGS.has(lower) ||
+    hasLegacyPrefix(lower) ||
+    isSectionLike(line)
+  )
+}
+
+function nextNonEmpty(lines: string[], start: number): number | null {
+  for (let index = start; index < lines.length; index += 1) {
+    if (lines[index]!.trim()) return index
+  }
+  return null
+}
+
+/** Lines with their endings kept, as Python's splitlines(keepends=True). */
+function splitKeepEnds(text: string): string[] {
+  const out: string[] = []
+  const re = /[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+$/g
+  for (const match of text.matchAll(re)) out.push(match[0])
+  return out
+}
+
+/** Code points, as Python's len(). */
+const countChars = (text: string) => [...text].length
+
+export function findGoalBlocks(text: string): GoalBlock[] {
+  const original = splitKeepEnds(text)
+  const lines = original.map(line => line.replace(/(?:\r\n|\r|\n)$/, ''))
+  const records: GoalBlock[] = []
+  let i = 0
+
+  while (i < lines.length) {
+    const stripped = lines[i]!.trim()
+    const rest = stripped.startsWith('/goal ') ? stripped.slice('/goal '.length).trim() : ''
+    const firstWord = rest ? rest.split(/\s+/)[0]! : ''
+    if (!rest || CLAUDE_SUBCOMMANDS.has(firstWord)) {
+      i += 1
+      continue
+    }
+
+    const block = [rest]
+    const diagnostics: string[] = []
+    let section: string | null = null
+    const start = i
+    let end = i
+    i += 1
+    const ended = (reason: string) => `Goal block ended at line ${end + 1}: ${reason}`
+
+    while (i < lines.length) {
+      const line = lines[i]!.trim()
+      const lower = line.toLowerCase()
+
+      if (isSectionLike(line)) {
+        diagnostics.push(
+          ended(`section heading at line ${i + 1} is not in the plain 'Done when:' form: '${line}'`),
+        )
+        break
+      }
+      if (line.startsWith('```') || line.startsWith('#') || line.startsWith('/goal')) break
+
+      if (!line) {
+        const next = nextNonEmpty(lines, i + 1)
+        const following = next === null ? '' : lines[next]!.trim()
+        if (isHeading(following) || (section !== null && isBullet(following))) {
+          i += 1
+          continue
+        }
+        if (isSectionLike(following)) {
+          diagnostics.push(
+            ended(
+              `section heading at line ${(next ?? 0) + 1} is not in the plain 'Done when:' form: '${following}'`,
+            ),
+          )
+        } else if (isBullet(following)) {
+          diagnostics.push(ended(`bullet at line ${(next ?? 0) + 1} is outside any section: '${following}'`))
+        } else if (section !== null && next !== null && /^\s/.test(lines[next]!)) {
+          diagnostics.push(
+            ended(
+              `indented continuation at line ${next + 1} after a blank line is unsupported; ` +
+                'keep the item together or use another bullet',
+            ),
+          )
+        }
+        break
+      }
+
+      if (SECTION_HEADINGS.has(lower)) {
+        section = lower.slice(0, -1)
+        block.push(line)
+        end = i
+        i += 1
+        continue
+      }
+      if (section !== null && isBullet(line)) {
+        block.push(line)
+        end = i
+        i += 1
+        continue
+      }
+      if (hasLegacyPrefix(lower)) {
+        block.push(line)
+        end = i
+        i += 1
+        continue
+      }
+      // A wrapped line inside a structured section joins the bullet above it.
+      const last = block[block.length - 1]!
+      if (section !== null && isBullet(last)) {
+        if (section === 'verification' && stripBullet(last).toLowerCase().startsWith('command:')) {
+          diagnostics.push(`Command record must occupy one line; continuation at line ${i + 1}`)
+          break
+        }
+        block[block.length - 1] = `${last} ${line}`
+        end = i
+        i += 1
+        continue
+      }
+      // A wrapped objective counts only when a section heading follows it.
+      if (section === null && block.length === 1 && isPlainProse(line)) {
+        let j = i
+        while (j < lines.length && isPlainProse(lines[j]!.trim())) j += 1
+        const heading = nextNonEmpty(lines, j)
+        if (heading !== null && isHeading(lines[heading]!.trim())) {
+          block[0] = [block[0], ...lines.slice(i, j).map(one => one.trim())].join(' ')
+          end = j - 1
+          i = heading
+          continue
+        }
+        diagnostics.push(`Possible wrapped objective at line ${i + 1}: '${line}'`)
+        break
+      }
+
+      if (section !== null) {
+        diagnostics.push(`Goal block ended at line ${i + 1}: unrecognized line '${line}'`)
+      } else if (isBullet(line)) {
+        diagnostics.push(ended(`bullet at line ${i + 1} is outside any section: '${line}'`))
+      }
+      break
+    }
+
+    const firstRaw = original[start]!.replace(/^\s+/, '').slice('/goal '.length)
+    const raw = [firstRaw, ...original.slice(start + 1, end + 1)].join('').replace(/[\r\n]+$/, '')
+    records.push({
+      block: block.join('\n'),
+      raw,
+      chars: countChars(raw),
+      startLine: start + 1,
+      endLine: end + 1,
+      diagnostics,
+    })
+  }
+
+  return records
+}
+
+/** The bullets under one heading of a normalized block, markers removed. */
+function sectionItems(block: string, heading: string): string[] {
+  const items: string[] = []
+  let isCollecting = false
+  for (const line of block.split('\n').slice(1)) {
+    const stripped = line.trim()
+    const lower = stripped.toLowerCase()
+    if (SECTION_HEADINGS.has(lower)) {
+      isCollecting = lower === `${heading}:`
+      continue
+    }
+    if (isCollecting && isBullet(stripped)) items.push(stripBullet(stripped).trim())
+  }
+  return items
+}
+
+/** Top-level keys of a JSON object text, duplicates kept, in order. */
+function topLevelKeys(json: string): string[] {
+  const keys: string[] = []
+  let depth = 0
+  let index = 0
+  let isExpectingKey = false
+  while (index < json.length) {
+    const char = json[index]!
+    if (char === '"') {
+      let close = index + 1
+      while (close < json.length && json[close] !== '"') close += json[close] === '\\' ? 2 : 1
+      if (depth === 1 && isExpectingKey) keys.push(JSON.parse(json.slice(index, close + 1)))
+      isExpectingKey = false
+      index = close + 1
+      continue
+    }
+    if (char === '{' || char === '[') depth += 1
+    if (char === '}' || char === ']') depth -= 1
+    if ((char === '{' && depth === 1) || (char === ',' && depth === 1)) isExpectingKey = true
+    index += 1
+  }
+  return keys
+}
+
+const clip = (text: string, size: number) => (text.length > size ? `${text.slice(0, size - 1)}…` : text)
+
+type CheckLint = { kind: GoalCheck['kind']; label: string; findings: Array<[GoalSeverity, string]> }
+
+function lintCheck(item: string): CheckLint {
+  const colon = item.indexOf(':')
+  const kind = colon === -1 ? 'prose' : item.slice(0, colon).trim().toLowerCase()
+  const body = colon === -1 ? '' : item.slice(colon + 1).trim()
+
+  if (kind !== 'command') {
+    const criterion = kind === 'manual' || kind === 'file' ? body : item
+    const shown: GoalCheck['kind'] = kind === 'manual' || kind === 'file' ? kind : 'prose'
+    return {
+      kind: shown,
+      label: clip(criterion || item, 60),
+      findings: criterion.trim() ? [] : [['error', `empty ${kind} check`]],
+    }
+  }
+
+  const findings: Array<[GoalSeverity, string]> = []
+  if (body.startsWith('`')) {
+    return { kind: 'command', label: clip(body, 60), findings: [['error', 'Command record is wrapped in backticks; write the JSON bare']] }
+  }
+  let record: unknown
+  try {
+    record = JSON.parse(body)
+  } catch {
+    return { kind: 'command', label: clip(body, 60), findings: [['error', 'Command record is not single-line JSON']] }
+  }
+  if (record === null || typeof record !== 'object' || Array.isArray(record)) {
+    return { kind: 'command', label: clip(body, 60), findings: [['error', 'Command record must be a JSON object']] }
+  }
+
+  const fields = record as Record<string, unknown>
+  const keys = topLevelKeys(body)
+  const duplicates = [...new Set(keys.filter((key, at) => keys.indexOf(key) !== at))]
+  if (duplicates.length > 0) findings.push(['error', `duplicate field ${duplicates.join(', ')}`])
+  const unknown = Object.keys(fields).filter(key => !COMMAND_FIELDS.has(key)).sort()
+  if (unknown.length > 0) findings.push(['error', `unknown field ${unknown.join(', ')}`])
+
+  for (const field of ['command', 'cwd']) {
+    const value = fields[field]
+    if (typeof value !== 'string' || !value.trim()) {
+      findings.push(['error', `${field} must be a nonempty string`])
+    } else if (/[\0\r\n]/.test(value)) {
+      findings.push(['error', `${field} must be a single line`])
+    }
+  }
+
+  if ('expected_exit' in fields) {
+    const expected = fields.expected_exit
+    if (typeof expected !== 'number' || !Number.isInteger(expected) || expected < 0 || expected > 255) {
+      findings.push(['error', 'expected_exit must be an integer from 0 to 255'])
+    }
+  }
+
+  if (!('evidence' in fields)) {
+    findings.push(['warning', 'no evidence: name the output that proves the check'])
+  } else if (typeof fields.evidence !== 'string' || !fields.evidence.trim()) {
+    findings.push(['error', 'evidence must be a nonempty string'])
+  } else if (BARE_EVIDENCE.has(fields.evidence.trim().toLowerCase())) {
+    findings.push(['warning', `evidence "${fields.evidence.trim()}" does not say what output proves the check`])
+  }
+
+  const command = typeof fields.command === 'string' ? fields.command : ''
+  for (const token of command.match(PLACEHOLDER_RE) ?? []) {
+    findings.push(['warning', `placeholder ${token} left in the command`])
+  }
+
+  return { kind: 'command', label: clip(command || body, 60), findings }
+}
+
+const worst = (severities: GoalSeverity[]): GoalSeverity | 'ok' =>
+  severities.includes('error') ? 'error' : severities.includes('warning') ? 'warning' : severities.includes('note') ? 'note' : 'ok'
+
+export function lintGoal(goal: GoalBlock): GoalLint {
+  const lines = goal.block.split('\n').map(line => line.trim().toLowerCase())
+  const has = (heading: string, legacy?: string) =>
+    lines.includes(`${heading}:`) || (legacy !== undefined && lines.some(line => line.startsWith(legacy)))
+  const sections: GoalSections = {
+    doneWhen: has('done when', 'done only when'),
+    constraints: has('constraints', 'constraints:'),
+    verification: has('verification', 'verification:'),
+    ifBlocked: has('if blocked'),
+  }
+
+  const findings: GoalFinding[] = []
+  const add = (severity: GoalSeverity, message: string, check: number | null = null) =>
+    findings.push({ severity, message, check })
+
+  if (goal.chars > GOAL_LIMIT) {
+    add('error', `${goal.chars.toLocaleString('en-US')} characters; the limit is 4,000`)
+  }
+  if (!sections.doneWhen) add('error', 'missing Done when:')
+  if (!sections.constraints) add('error', 'missing Constraints:')
+  if (!sections.verification) add('error', 'missing Verification:')
+  if (!sections.ifBlocked) add('note', 'no If blocked: section (optional)')
+  for (const diagnostic of goal.diagnostics) add('warning', diagnostic)
+
+  const checks: GoalCheck[] = sectionItems(goal.block, 'verification').map((item, at) => {
+    const index = at + 1
+    const result = lintCheck(item)
+    for (const [severity, message] of result.findings) add(severity, message, index)
+    return { index, kind: result.kind, label: result.label, severity: worst(result.findings.map(([s]) => s)) }
+  })
+
+  return {
+    sections,
+    checks,
+    findings,
+    errors: findings.filter(finding => finding.severity === 'error').length,
+    warnings: findings.filter(finding => finding.severity === 'warning').length,
+  }
+}

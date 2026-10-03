@@ -141,6 +141,8 @@ Avoid multiple agents writing to the same checkout. Prefer one implementation ow
 - `scripts/extract_goal.py` — extract canonical and legacy goal blocks.
 - `scripts/benchmark_goals.py` — check goal structure, verification, and character limits.
 - `scripts/validate_skills.py` — validate skill metadata and required sections.
+- `hooks/`, `types/` — the Claude Code mod (see [below](#claude-code-mod)); `MOD_SPEC.md` is its spec.
+- `scripts/gen_mod_fixtures.py` — write the mod's parity fixtures from the Python goal extractor.
 - `GUIDE.md` — detailed authoring, lifecycle, delegation, and troubleshooting guidance.
 - `evals/` — simulated runtime traces, Guided/Autonomous conversation exercises, and optional `claude plugin eval` cases; see [evaluation coverage](evals/README.md).
 
@@ -210,6 +212,50 @@ If the runtime or required capabilities are unavailable, return the prepared
 artifact and state that it was not launched. Keep the requested destination and
 permission mode. For Claude and Kimi, printing `/goal` is a handover; it cannot
 establish an active goal. A model name never selects the host adapter.
+
+## Claude Code mod
+
+The plugin also carries a mod for Claude Code: interactive pieces that appear
+once `/goal-orchestrator:goal-orchestrator` runs in a session. Nothing shows
+before that. It was tested on Claude Code 2.1.288; the mod API is marked early
+access and may change between releases.
+
+- **Band above the prompt.** Route, draft or run (marked "inferred" until your
+  own words state it), the handover state, and the latest draft's size and lint
+  result. Its buttons: Inspector, Put /goal in prompt, Copy, Ask Claude to fix,
+  Switch route, Authorize run, Hide. Click them, or press ctrl+x tab and then
+  the number shown.
+- **Goal Inspector pane.** A size bar, the sections, each verification check
+  with its finding, and the goal text. Open it from the band or with
+  `/goal-orchestrator-status`.
+- **Status line** while the skill is active, a **toast** when a new draft has
+  errors, and `/goal-orchestrator-handover`, which puts the latest draft in the
+  prompt and copies it.
+
+**A handover is not an active goal.** Buttons that would change what Claude
+does only fill the prompt box; you read the text and press Enter. The mod
+reports what it observed (a draft, a `/goal` you ran, a `/goal clear`) and never
+says a goal is active. Claude Code shows that itself, as described in the
+[Claude Code runtime reference](skills/goal-orchestrator/references/claude.md).
+
+**Guard.** In `/config`, the goal-orchestrator "Draft-mode guard" row:
+
+| Setting | Effect |
+| --- | --- |
+| `warn` (default) | The band warns when Claude starts a subagent, proposes a goal, or edits files in draft mode, and when it commits, pushes, opens a PR, publishes, or deploys in any mode |
+| `deny` | As `warn`, and also refuses subagents and goal creation in draft mode |
+| `off` | No warnings |
+
+The mod never approves a tool call or changes the permission mode. Its lint
+follows [verification records](skills/goal-orchestrator/references/verification.md):
+missing sections, a body over 4,000 characters, and malformed `Command:`
+records are errors; a missing or bare `evidence` is a warning.
+
+Try a local copy with `claude --plugin-dir ./goal-orchestrator`; edits under
+`hooks/` reload while the session runs. Run the mod's tests with
+`claude plugin test ./goal-orchestrator`. After changing an example goal or
+`scripts/goal_parsing.py`, regenerate the parity fixtures with
+`python3 scripts/gen_mod_fixtures.py`.
 
 ## Helper commands
 
