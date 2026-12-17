@@ -23,6 +23,8 @@ export type GoalStatus = {
   routeSource: GoalSource
   mode: GoalMode
   modeSource: GoalSource
+  /** The person's latest prompt was nothing but a run order. */
+  isPlainOrder: boolean
   lifecycle: GoalLifecycle
   lifecycleAt: number | null
   /** The draft-mode context note was attached since the last switch to draft. */
@@ -64,6 +66,8 @@ export type GoalDraft = {
   sections: GoalSections
   checks: GoalCheck[]
   findings: GoalFinding[]
+  /** What the parser left out of `text` or could not place, or null for a clean goal. */
+  cut: string | null
 }
 
 export type GoalNoticeKind = 'delegation' | 'goal-creation' | 'implementation' | 'separate-authority'

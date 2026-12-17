@@ -1,27 +1,49 @@
 # Goal Orchestrator
 
-**Codex-first workflow tools for turning broad requests into safe, measurable goals and verified results.**
+**Turn broad requests into safe, measurable goals and verified results, in any major coding agent.**
 
-> Native Codex `/goal` is the persistence and execution engine. `$goal-orchestrator` is the planner and project manager that prepares work for that engine.
+> The host's native goal feature keeps the work going. Goal Orchestrator plans the work and prepares the goal, and does the work itself where the host has no goal feature.
 
-Platform instructions: Codex, Claude Code, and Kimi Code (including Kimi K3). Runtime behavior is verified separately from local parser/package tests.
+Works in Codex, Claude Code, Kimi Code, Muse Code, OpenCode, Google Antigravity, Grok Build and Cursor, GitHub Copilot CLI, and Pi, and in other agents that load skills. See [what was tested where](#hosts-and-launch-paths).
 
 **How to use:** See the [usage guide](GUIDE.md#how-to-use-the-skill-in-codex) for Guided and Autonomous prompts, follow-up questions, route switching, a draft-to-run walkthrough, native Goal commands, and optional terminal helpers.
 
 ## What Goal Orchestrator Does
 
-Use Goal Orchestrator when a request needs more structure before long-running execution. It helps Codex:
+Use Goal Orchestrator when a request needs more structure before long-running execution. It helps the agent:
 
 - inspect the actual workspace before defining the work;
 - resolve consequential decisions with you in Guided, or choose implementation defaults within your boundaries in Autonomous;
 - turn a broad request into an execution-ready brief;
 - decide whether the task is verifiable, safe and authorized, and bounded;
-- draft a native Codex goal with measurable completion criteria;
-- launch the goal only when the user explicitly requests execution;
+- draft a native goal with measurable completion criteria;
+- launch the goal, or start the work, only when the user explicitly requests execution;
 - coordinate independent subagents during an explicit run when useful; and
 - verify the real result before completion.
 
 The skill works across coding, research, documentation, design, and other bounded workflows. It does not grant permissions, publish changes, or make unsafe work autonomous.
+
+## Hosts and launch paths
+
+In draft mode nothing is launched on any host. When you ask for a run, the skill picks a path by what the agent can do:
+
+1. **The agent has tools to read, create, and complete a goal:** it checks for an unfinished goal, creates yours, reads it back, and works under it.
+2. **Only you can type `/goal`:** it hands you the exact text and stops. If nobody can type it (`claude -p`, `opencode run`, a subagent), it uses path 3.
+3. **There is no native goal:** it does the authorized work in the session from the brief, checks every criterion, and says that nothing continues the work after the session stops. It also uses this path on any host when you say to go ahead without a goal.
+
+| Host | Usual path | Evidence |
+| --- | --- | --- |
+| Codex | 1 | Draft and goal launch tested (0.177.4) |
+| Claude Code | 2; 3 in `claude -p` | Draft and path 3 tested (2.1.349) |
+| Kimi Code | 1 | Goal launch tested (2.8.0) |
+| Muse Code | 1 | Goal launch tested (1.5.0) |
+| OpenCode | 2; 3 in `opencode run` | Draft and path 3 tested (2.5.1); `/goal` from its release notes |
+| Google Antigravity, Grok Build, GitHub Copilot CLI | 2 | From the docs, not tested |
+| Cursor | Depends on what the session offers | From the docs, not tested |
+| Pi | 3 | From the docs, not tested |
+| Any other agent | Depends on what the session offers | Not tested |
+
+The live tests ran on 2026-12-16 without a person at the keyboard (`codex exec`, `claude -p`, `kimi -p`, `muse exec`, `opencode run`), each on one small bug fix. Typing a handed-over `/goal` and long-running goals were not tested.
 
 ## Choose the Smallest Workflow
 
@@ -29,7 +51,7 @@ The skill works across coding, research, documentation, design, and other bounde
 | --- | --- |
 | The outcome, scope, constraints, and verification are already clear | Native `/goal` |
 | The request is broad or its finish line still needs definition | `$goal-orchestrator` |
-| The task is small, conversational, or open-ended | A normal Codex prompt |
+| The task is small, conversational, or open-ended | A normal prompt |
 | The work needs production, destructive, credential, financial, or publication approval | Supervised work with explicit approval points |
 
 ### Use `/goal` Directly
@@ -53,7 +75,7 @@ Verification:
 
 ### Use `$goal-orchestrator`
 
-Use the skill when Codex needs to discover what done means:
+Use the skill when the agent needs to discover what done means. These examples use Codex's `$` mention; other hosts [invoke it differently](#install-and-confirm-discovery):
 
 ```text
 Use $goal-orchestrator to turn the authentication redesign into an execution-ready brief and native Codex goal. Draft it, but do not start it.
@@ -111,7 +133,7 @@ If blocked:
 - <report attempts, unmet criteria, and what would unblock progress; follow the host's stopping rules>
 ```
 
-The goal body must be no more than 4,000 characters. Put background detail in the preceding brief or a referenced file. Each verification bullet names the output that proves it. Claude’s evaluator needs that evidence in the conversation; Codex and Kimi also need a reviewable completion record. Use the selected runtime reference for budgets, stops, and user controls. A limit reached is unfinished work.
+The goal body must be no more than 4,000 characters. Put background detail in the preceding brief or a referenced file. Each verification bullet names the output that proves it. Claude’s evaluator needs that evidence in the conversation; every host needs a reviewable completion record. On a host with no `/goal`, paste the text as an ordinary prompt without the `/goal ` prefix. Use the selected runtime reference for budgets, stops, and user controls. A limit reached is unfinished work.
 
 ## Codex Goal Lifecycle
 
@@ -123,7 +145,7 @@ The goal body must be no more than 4,000 characters. Put background detail in th
 
 An active Goal blocks another Goal in the same task, not a Goal in a separate task. Goal mode keeps the task's existing sandbox and approval policy. It can still pause for user input, approval, or missing authority. Completing a goal requires real verification; passing tests alone is insufficient when they do not prove the requested behavior.
 
-The bundled [runtime references](skills/goal-orchestrator/SKILL.md#select-the-runtime) carry source links and their last-checked date (2026-09-10). Current host tools and state must still be checked before each launch.
+The bundled [runtime references](skills/goal-orchestrator/SKILL.md#select-the-runtime) carry source links and the date each was last checked. Current host tools and state must still be checked before each launch.
 
 ## Delegation Rules
 
@@ -143,6 +165,7 @@ Avoid multiple agents writing to the same checkout. Prefer one implementation ow
 - `scripts/validate_skills.py` — validate skill metadata and required sections.
 - `hooks/`, `types/` — the Claude Code mod (see [below](#claude-code-mod)); `MOD_SPEC.md` is its spec.
 - `scripts/gen_mod_fixtures.py` — write the mod's parity fixtures from the Python goal extractor.
+- `scripts/check_mod_types.py` — fail on TypeScript errors in the mod.
 - `GUIDE.md` — detailed authoring, lifecycle, delegation, and troubleshooting guidance.
 - `evals/` — simulated runtime traces, Guided/Autonomous conversation exercises, and optional `claude plugin eval` cases; see [evaluation coverage](evals/README.md).
 
@@ -160,8 +183,14 @@ skill directory so its `references/` and UI metadata travel with it.
 | Claude plugin | `/plugin install goal-orchestrator@jstack` | `/goal-orchestrator:goal-orchestrator` |
 | Kimi personal | `~/.agents/skills/goal-orchestrator` or `~/.kimi-code/skills/goal-orchestrator` | New session, `/skill:goal-orchestrator` |
 | Kimi project | `.agents/skills/goal-orchestrator` or `.kimi-code/skills/goal-orchestrator` | Same, from the target repo |
+| Muse Code | `~/.agents/skills/goal-orchestrator`, or `.agents/skills/goal-orchestrator` in a trusted repo | `muse skills list`; `/goal-orchestrator` |
+| OpenCode | `~/.agents/skills/goal-orchestrator` or `.agents/skills/goal-orchestrator` | `@goal-orchestrator`; in `opencode run`, write "Use the goal-orchestrator skill" |
+| Antigravity | `~/.agents/skills/goal-orchestrator` or `.agents/skills/goal-orchestrator` | `/goal-orchestrator` |
+| Grok Build and Cursor | `~/.agents/skills/goal-orchestrator` (the one folder both read) | `/goal-orchestrator` |
+| Copilot CLI | `~/.agents/skills/goal-orchestrator` or `.agents/skills/goal-orchestrator` | `/skills list`; `/goal-orchestrator` |
+| Pi | `~/.agents/skills/goal-orchestrator` or `.agents/skills/goal-orchestrator` | `/skill:goal-orchestrator` |
 
-Personal installation shared by Codex and Kimi:
+One personal copy in `~/.agents/skills` serves every host above except Claude Code:
 
 ```sh
 mkdir -p ~/.agents/skills
@@ -205,20 +234,22 @@ No output with exit status 0 means the directories match. Check skill discovery 
 Load only the matching reference:
 
 - [Codex](skills/goal-orchestrator/references/codex.md): native tool preflight, active-goal conflicts, current/new-task activation, budgets, and blocked-state rules.
-- [Claude Code](skills/goal-orchestrator/references/claude.md): user-command handover, transcript evidence, replacement, hooks/trust, and textual stops.
-- [Kimi Code](skills/goal-orchestrator/references/kimi.md): status/pause/resume/cancel/replace/next, queues, prompt-mode outcomes, and skill discovery.
+- [Claude Code](skills/goal-orchestrator/references/claude-code.md): user-command handover, transcript evidence, replacement, hooks/trust, and textual stops.
+- [Kimi Code](skills/goal-orchestrator/references/kimi.md): goal tools, the user's `/goal` commands, queues, prompt-mode outcomes, and skill discovery.
+- [Muse Code](skills/goal-orchestrator/references/muse.md): goal tools, user commands, and workspace trust.
+- [OpenCode](skills/goal-orchestrator/references/opencode.md): user-command handover and non-interactive runs.
+- [Other agents](skills/goal-orchestrator/references/other-agents.md): Antigravity, Grok Build and Cursor, Copilot CLI, Pi, and any agent not listed.
 
-If the runtime or required capabilities are unavailable, return the prepared
-artifact and state that it was not launched. Keep the requested destination and
-permission mode. For Claude and Kimi, printing `/goal` is a handover; it cannot
-establish an active goal. A model name never selects the host adapter.
+Printing `/goal` is a handover; it never establishes an active goal. Keep the
+requested destination and permission mode on every path. A model name never
+selects the host's reference.
 
 ## Claude Code mod
 
 The plugin also carries a mod for Claude Code: interactive pieces that appear
 once `/goal-orchestrator:goal-orchestrator` runs in a session. Nothing shows
-before that. It was tested on Claude Code 2.1.288; the mod API is marked early
-access and may change between releases.
+before that. Its tests and type check pass on Claude Code 2.1.349; the mod API is
+marked early access and may change between releases.
 
 - **Band above the prompt.** Route, draft or run (marked "inferred" until your
   own words state it), the handover state, and the latest draft's size and lint
@@ -236,20 +267,28 @@ access and may change between releases.
 does only fill the prompt box; you read the text and press Enter. The mod
 reports what it observed (a draft, a `/goal` you ran, a `/goal clear`) and never
 says a goal is active. Claude Code shows that itself, as described in the
-[Claude Code runtime reference](skills/goal-orchestrator/references/claude.md).
+[Claude Code runtime reference](skills/goal-orchestrator/references/claude-code.md).
 
 **Guard.** In `/config`, the goal-orchestrator "Draft-mode guard" row:
 
 | Setting | Effect |
 | --- | --- |
 | `warn` (default) | The band warns when Claude starts a subagent, proposes a goal, or edits files in draft mode, and when it commits, pushes, opens a PR, publishes, or deploys in any mode |
-| `deny` | As `warn`, and also refuses subagents and goal creation in draft mode |
+| `deny` | As `warn`, and also refuses subagents and goal creation in draft mode. In run mode, you still approve each goal in Claude Code's dialog, unless your latest message was only a run order such as "run it now" |
 | `off` | No warnings |
 
 The mod never approves a tool call or changes the permission mode. Its lint
 follows [verification records](skills/goal-orchestrator/references/verification.md):
 missing sections, a body over 4,000 characters, and malformed `Command:`
-records are errors; a missing or bare `evidence` is a warning.
+records are errors; a missing or bare `evidence` is a warning. A goal that was cut
+off, for example at a `**If blocked:**` heading, is also an error: the Inspector
+shows the rejected line, and the mod does not put the shortened goal in the prompt
+or copy it.
+
+The mode changes to run only when your prompt opens with a plain order, such as "run
+it now" or "define and run this goal". It prefers draft on purpose and misses some
+real orders; **Authorize run** fills in one that works. "Stop", "wait for my
+go-ahead", or "do not proceed" puts it back in draft.
 
 To try a local copy in any project, start Claude Code there with the absolute
 path to this folder; a relative path resolves against the folder you start in:
@@ -262,7 +301,9 @@ claude --plugin-dir /path/to/jstack/goal-orchestrator
 If the marketplace version is also installed, disable it while you test
 (`/plugin disable goal-orchestrator@jstack`) so only one copy of the
 skill loads. Edits under `hooks/` reload while the session runs. Run the mod's tests with
-`claude plugin test ./goal-orchestrator`. After changing an example goal or
+`claude plugin test ./goal-orchestrator` and check its types with
+`python3 scripts/check_mod_types.py`; `claude plugin validate` alone exits 0 on
+TypeScript errors. After changing an example goal or
 `scripts/goal_parsing.py`, regenerate the parity fixtures with
 `python3 scripts/gen_mod_fixtures.py`.
 
@@ -283,13 +324,14 @@ python3 scripts/benchmark_goals.py /path/to/goal.md --mode readiness
 
 Extraction preserves `raw_goal`, its source span and character count, and the
 source excerpt around a rejected block. Unsupported formatting produces a
-location diagnostic and nonzero exit. `--runtime` selects Codex (default), Claude,
-or Kimi lifecycle filtering; extraction does not launch or manage goals.
+location diagnostic and nonzero exit. `--runtime` selects whose lifecycle commands to skip:
+`codex` (default), `claude`, `kimi`, `muse`, `opencode`, `antigravity`, `grok`, or
+`copilot`. Extraction does not launch or manage goals.
 
 To run a check, declare it explicitly in a `Verification:` bullet:
 
 ```text
-- Command: {"command": "python3 -m unittest discover -s tests", "cwd": ".", "expected_exit": 0, "evidence": "show the unittest summary"}
+- Command: {"command": "python3 -m unittest discover -s tests", "cwd": ".", "expected_exit": 0, "evidence": "show the Ran N tests line and the final OK"}
 - File: Inspect `setup.sh`; cite the relevant lines without running it.
 - Manual: Compare the rendered page with the approved screenshot and record differences.
 ```
@@ -309,7 +351,10 @@ python3 scripts/benchmark_goals.py /path/to/goal.md --test-commands --yes --cwd 
 ```
 
 Legacy prose extraction is retained as `legacy_command_suggestions` for migration.
-It never supplies executable checks, even with `--yes`. Backticked file names and
+It never supplies executable checks, even with `--yes`. Only a top-level bullet under
+a standalone `Verification:` heading can be a record. A `Command:` bullet that is
+nested, in another section or a code fence, or below a line that is neither a bullet
+nor indented under one is an error, and nothing in that goal runs. Backticked file names and
 prose such as "shows" or "passes" cannot authorize execution. Convert only intended
 commands to records, preserving the command and working directory; mark inspections
 and human criteria separately.
@@ -347,5 +392,5 @@ filtering, and a standalone copy's bundled links.
 
 [Behavioral acceptance cases](evals/README.md) cover simulated host decisions,
 Guided/Autonomous conversation scenarios, and optional Claude model-backed evals. Local and simulated checks are separate from
-host discovery, real Codex/Claude/Kimi launches, and model success-rate evidence.
+host discovery, real launches in each host, and model success-rate evidence.
 See [GUIDE.md](GUIDE.md) for workflow examples.

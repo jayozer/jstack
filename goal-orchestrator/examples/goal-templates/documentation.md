@@ -35,7 +35,7 @@ Constraints:
 - Follow the existing documentation style and formatting.
 
 Verification:
-- `[LINTING/VALIDATION COMMAND]` exits 0; show the linter output.
+- `[LINTING/VALIDATION COMMAND]` exits 0; show the result line reporting no errors.
 - The review checklist is complete; show the completed checklist.
 
 If blocked:
@@ -55,7 +55,7 @@ Constraints:
 - Follow the existing API documentation style and OpenAPI 3.0 formatting.
 
 Verification:
-- `spectral lint openapi.yaml` exits 0; show the lint output.
+- `spectral lint openapi.yaml` exits 0; show the result line reporting no errors.
 - The endpoint review checklist is complete; show the completed checklist.
 
 If blocked:

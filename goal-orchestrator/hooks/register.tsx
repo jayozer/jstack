@@ -6,7 +6,7 @@
 // is active: Claude Code draws its own indicator for that.
 
 import { atom, read, update } from 'claude-code'
-import type { EngineInterface, PromptOrigin, Register } from 'claude-code'
+import type { EngineInterface, PromptOrigin, Register, ToolCallInput } from 'claude-code'
 
 import type {
   GoalCheck,
@@ -25,6 +25,7 @@ import {
   inferRoute,
   isGoalFile,
   isOrchestratorSkill,
+  isPlainOrder,
   separateAuthority,
 } from './infer'
 import { GOAL_LIMIT, findGoalBlocks, lintGoal } from './lint'
@@ -36,7 +37,8 @@ const PANE = 'goal-inspector'
 const STATUS_COMMAND = 'goal-orchestrator-status'
 const HANDOVER_COMMAND = 'goal-orchestrator-handover'
 const MAX_DRAFTS = 5
-const REMINDER = `goal-orchestrator: draft mode. ${DRAFT_SENTENCE}`
+// The mode is read from wording and prefers draft, so the note defers to the person.
+const REMINDER = `goal-orchestrator: draft mode, read from the wording. An unambiguous request from the user to run it now overrides this note. ${DRAFT_SENTENCE}`
 const DENY = `${PLUGIN}: draft mode. ${DRAFT_SENTENCE} Ask the user to authorize a run.`
 
 const INITIAL_STATUS: GoalStatus = {
@@ -45,6 +47,7 @@ const INITIAL_STATUS: GoalStatus = {
   routeSource: 'default',
   mode: 'draft',
   modeSource: 'default',
+  isPlainOrder: false,
   lifecycle: 'none',
   lifecycleAt: null,
   hasReminded: false,
@@ -59,6 +62,13 @@ const view = atom({ plugin: 'goal-orchestrator', key: 'view' } as const, INITIAL
 /** The person's own words: typed, through Remote Control, or the SDK host's. */
 const isPerson = (origin: PromptOrigin) =>
   origin.kind === 'composer' || origin.kind === 'bridge' || origin.kind === 'sdk'
+
+/**
+ * Claude Code's goal tool: `SetGoal` in 2.1.349, `ProposeGoal` in 2.1.288, with
+ * the same input. Typed as the current name; the types no longer know the old one.
+ */
+const isGoalTool = (e: ToolCallInput): e is Extract<ToolCallInput, { tool: 'SetGoal' }> =>
+  ['SetGoal', 'ProposeGoal'].includes(e.tool)
 
 const capitalize = (word: string) => word.charAt(0).toUpperCase() + word.slice(1)
 
@@ -103,6 +113,11 @@ function lifecycleLabel(s: GoalStatus, latest: GoalDraft | undefined): string {
 
 const severityIcon = (severity: GoalCheck['severity']) =>
   severity === 'error' ? '✗' : severity === 'warning' ? '⚠' : severity === 'note' ? '·' : '✓'
+
+/** Why a draft the parser rejected part of is not staged: it may be shorter than the goal Claude wrote. */
+const cutNote = (draft: GoalDraft) =>
+  'Part of this goal is outside the goal format, so it cannot be put in the prompt or copied. Fix the rejected line first. ' +
+  `Line numbers count from the top of ${draft.source === 'answer' ? "Claude's reply" : draft.source}.`
 
 const fixRequest = (draft: GoalDraft) =>
   [
@@ -155,10 +170,12 @@ async function addDrafts($: $, text: string, source: string) {
   let next = existing
   for (const block of found) {
     const goalText = `/goal ${block.raw}`
-    if (next.at(-1)?.text === goalText) continue
+    const cut = block.diagnostics[0] ?? null
+    // A cut-off goal and its fixed version can have the same text.
+    if (next.at(-1)?.text === goalText && next.at(-1)?.cut === cut) continue
     const { sections, checks, findings } = lintGoal(block)
     const id = (next.at(-1)?.id ?? 0) + 1
-    next = [...next, { id, at, source, text: goalText, chars: block.chars, sections, checks, findings }].slice(-MAX_DRAFTS)
+    next = [...next, { id, at, source, text: goalText, chars: block.chars, sections, checks, findings, cut }].slice(-MAX_DRAFTS)
   }
   const latest = next.at(-1)
   if (next === existing || latest === undefined) return
@@ -183,6 +200,7 @@ async function activate($: $, words: string | undefined) {
     routeSource: route === null ? s.routeSource : 'stated',
     mode: mode ?? s.mode,
     modeSource: mode === null ? s.modeSource : 'stated',
+    isPlainOrder: words !== undefined && isPlainOrder(words),
   }))
   if (!before.isActive) await registerCommands($)
   await refreshStatusLine($)
@@ -210,6 +228,8 @@ export const register: Register = (on, options) => {
   const guard = String(options.guard ?? 'warn')
   // The person's latest words, for the prompt that invokes the skill. Lost on
   // a reload, which only matters if the skill runs before the next prompt.
+  // Forgotten when the person clears the goal or the session: an order they gave
+  // before that must not authorize a later run.
   let lastWords: string | undefined
 
   on('session.start', async ($, e, next) => {
@@ -221,6 +241,7 @@ export const register: Register = (on, options) => {
   })
 
   on('session.end', async ($, e, next) => {
+    lastWords = undefined
     if (e.reason === 'clear') await reset($)
     return next(e)
   })
@@ -248,6 +269,7 @@ export const register: Register = (on, options) => {
       routeSource: route === null ? current.routeSource : 'stated',
       mode: nextMode,
       modeSource: mode === null ? current.modeSource : 'stated',
+      isPlainOrder: isPlainOrder(e.text),
       // In draft after this prompt, the note has gone out now or earlier.
       hasReminded: nextMode === 'draft',
     }))
@@ -270,6 +292,7 @@ export const register: Register = (on, options) => {
     if (e.command === HANDOVER_COMMAND) {
       const latest = (await read($, drafts)).at(-1)
       if (latest === undefined) return { text: 'No /goal draft yet.' }
+      if (latest.cut) return { text: `Not staged. ${latest.cut}\n${cutNote(latest)}` }
       await fill($, latest.text)
       await copy($, latest.text)
       return { text: 'The /goal draft is in the prompt. Review it and press Enter to submit it yourself.' }
@@ -277,12 +300,23 @@ export const register: Register = (on, options) => {
 
     if (isOrchestratorSkill(e.command) && isPerson(e.origin)) lastWords = e.args
     if (e.command !== 'goal' || !isPerson(e.origin)) return next(e)
+    if (goalCommandKind(e.args) === 'clear') lastWords = undefined
 
     const result = await next(e)
     if ((await read($, status)).isActive) {
       const kind = goalCommandKind(e.args)
       if (kind === 'set') await setLifecycle($, 'submitted')
-      if (kind === 'clear') await setLifecycle($, 'cleared')
+      if (kind === 'clear') {
+        await setLifecycle($, 'cleared')
+        // The run the person ordered is over; the next goal needs a new order.
+        await update($, status, (s): GoalStatus => ({
+          ...s,
+          mode: 'draft',
+          modeSource: 'stated',
+          isPlainOrder: false,
+          hasReminded: false,
+        }))
+      }
       await update($, notice, () => null)
       await refreshStatusLine($)
     }
@@ -302,7 +336,7 @@ export const register: Register = (on, options) => {
     if (!s.isActive) return next(e)
     const isGuarded = s.mode === 'draft' && guard !== 'off'
 
-    if (e.tool === 'ProposeGoal') {
+    if (isGoalTool(e)) {
       if (isGuarded && guard === 'deny') {
         await setNotice($, 'goal-creation', 'Draft mode: Claude tried to set a goal. Denied.', true)
         return { deny: DENY }
@@ -311,7 +345,9 @@ export const register: Register = (on, options) => {
         await setNotice($, 'goal-creation', 'Draft mode: Claude proposed a goal. Your approval stays required.', false)
       }
       await setLifecycle($, 'proposed')
-      const result = await next(isGuarded ? { ...e, ask_user: true } : e)
+      // Words can be misread, so `deny` skips the approval dialog only right after a plain run order.
+      const needsApproval = isGuarded || (guard === 'deny' && !s.isPlainOrder)
+      const result = await next(needsApproval ? { ...e, ask_user: true } : e)
       await setLifecycle($, result.deny !== undefined || result.isError === true ? 'declined' : 'approved')
       await refreshStatusLine($)
       return result
@@ -389,6 +425,9 @@ export const register: Register = (on, options) => {
     else if (latest !== undefined) parts.push(`${latest.chars.toLocaleString('en-US')}/4,000`, tally(latest))
     const otherRoute = s.route === 'guided' ? 'autonomous' : 'guided'
 
+    const authorize = (hotkey: string) => (
+      <Button key="run" label="Authorize run" hotkey={hotkey} onPress={() => fill($, PHRASES.run)} />
+    )
     // A fragment draws as a column, so the row's buttons are a plain list.
     const actions = [inspector]
     if (s.lifecycle === 'submitted') {
@@ -397,20 +436,23 @@ export const register: Register = (on, options) => {
         <Button key="clear" label="Put /goal clear in prompt" hotkey="3" onPress={() => fill($, '/goal clear')} />,
       )
     } else if (latest !== undefined) {
-      actions.push(
-        <Button key="stage" label="Put /goal in prompt" hotkey="2" variant="primary" onPress={() => fill($, latest.text)} />,
-        <Button key="copy" label="Copy" hotkey="3" onPress={press => copy($, latest.text, press.surface)} />,
-      )
-      if (errorsOf(latest) + warningsOf(latest) > 0) {
-        actions.push(<Button key="fix" label="Ask Claude to fix" hotkey="4" onPress={() => fill($, fixRequest(latest))} />)
+      if (!latest.cut) {
+        actions.push(
+          <Button key="stage" label="Put /goal in prompt" hotkey="2" variant="primary" onPress={() => fill($, latest.text)} />,
+          <Button key="copy" label="Copy" hotkey="3" onPress={press => copy($, latest.text, press.surface)} />,
+        )
       }
+      if (errorsOf(latest) + warningsOf(latest) > 0) {
+        actions.push(
+          <Button key="fix" label="Ask Claude to fix" hotkey={latest.cut ? '2' : '4'} onPress={() => fill($, fixRequest(latest))} />,
+        )
+      }
+      if (s.mode === 'draft' && !latest.cut) actions.push(authorize('5'))
     } else {
       actions.push(
         <Button key="route" label={`Switch to ${capitalize(otherRoute)}`} hotkey="2" onPress={() => fill($, PHRASES[otherRoute])} />,
       )
-      if (s.mode === 'draft') {
-        actions.push(<Button key="run" label="Authorize run" hotkey="3" onPress={() => fill($, PHRASES.run)} />)
-      }
+      if (s.mode === 'draft') actions.push(authorize('3'))
     }
     actions.push(hide)
 
@@ -519,12 +561,22 @@ export const register: Register = (on, options) => {
             {severityIcon(finding.severity)} {finding.message}
           </Text>
         ))}
+        {draft.cut && (
+          <Text color="red" wrap="wrap">
+            {cutNote(draft)}
+          </Text>
+        )}
         <Code source={draft.text} wrap="wrap" />
         <Box flexDirection="row" gap={2}>
-          <Button key="stage" label="Put /goal in prompt" hotkey="1" variant="primary" onPress={() => fill($, draft.text)} />
-          <Button key="copy" label="Copy" hotkey="2" onPress={press => copy($, draft.text, press.surface)} />
+          {!draft.cut && [
+            <Button key="stage" label="Put /goal in prompt" hotkey="1" variant="primary" onPress={() => fill($, draft.text)} />,
+            <Button key="copy" label="Copy" hotkey="2" onPress={press => copy($, draft.text, press.surface)} />,
+          ]}
           {errorsOf(draft) + warningsOf(draft) > 0 && (
-            <Button key="fix" label="Ask Claude to fix" hotkey="3" onPress={() => fill($, fixRequest(draft))} />
+            <Button key="fix" label="Ask Claude to fix" hotkey={draft.cut ? '1' : '3'} onPress={() => fill($, fixRequest(draft))} />
+          )}
+          {s.mode === 'draft' && draft === list.at(-1) && !draft.cut && (
+            <Button key="run" label="Authorize run" hotkey="4" onPress={() => fill($, PHRASES.run)} />
           )}
           {close}
         </Box>

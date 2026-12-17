@@ -1,3 +1,0 @@
--r skills/video-understanding/requirements.txt
-PyYAML>=6.0
-pytest>=8.0

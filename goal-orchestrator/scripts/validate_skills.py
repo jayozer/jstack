@@ -15,6 +15,8 @@ import yaml
 ROOT = Path(__file__).resolve().parents[1]
 SKILLS_DIR = ROOT / "skills"
 ALLOWED_FRONTMATTER_KEYS = {"description", "name"}
+# Agents load files with these names as general instructions, whatever their case.
+INSTRUCTION_FILE_NAMES = {"claude.md", "agents.md", "gemini.md"}
 
 
 def _label(path: Path) -> str:
@@ -31,8 +33,18 @@ REQUIRED_SECTIONS = {
         "Execute and Coordinate Work",
         "Verify, Complete, or Block",
         "Select the runtime",
+        "Pick the launch path",
     ]
 }
+
+
+def validate_file_names(skill_dir: Path) -> list[str]:
+    """No bundled file may be named like an agent instruction file."""
+    return [
+        f"{_label(path)}: named like an agent instruction file; rename it"
+        for path in sorted(skill_dir.rglob("*"))
+        if path.name.lower() in INSTRUCTION_FILE_NAMES
+    ]
 
 
 def validate_skill(skill_dir: Path, check_content: bool = False) -> list[str]:
@@ -80,6 +92,7 @@ def validate_skill(skill_dir: Path, check_content: bool = False) -> list[str]:
 
     if name:
         errors.extend(validate_openai_yaml(skill_dir, name))
+    errors.extend(validate_file_names(skill_dir))
 
     # Content validation
     if check_content and name:

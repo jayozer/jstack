@@ -7,6 +7,7 @@ import unittest
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "scripts"))
+from gen_mod_fixtures import EDGE_CASES
 from verification_checks import parse_checks
 from test_benchmark_goals import executable_goal, run_benchmark
 
@@ -25,6 +26,75 @@ class ExplicitExecutionTests(unittest.TestCase):
                 self.assertEqual(result.returncode, 3, result.stderr)
                 self.assertFalse((directory / "marker").exists())
                 self.assertEqual(json.loads(result.stdout)["execution_plan"], [])
+
+    def test_prose_never_becomes_an_executable_check(self):
+        record = 'Command: {"command":"touch marker","cwd":"."}'
+        head = "/goal Document the syntax.\nDone when:\n- It is documented.\n"
+        manual = "Verification:\n- Manual: Review the document.\n"
+        cases = {
+            "constraint, no Verification section":
+                f"{head}Constraints:\n- Show this only. Example Verification: {record}\n",
+            "one-line Done only when": f"/goal Document the syntax. Done only when {record}",
+            "one-line Verification": f"/goal Document the syntax. Done only when shown. Verification: {record}",
+            "inline Verification line": f"{head}Verification: {record}\n",
+            "records in other sections": f"{head}Constraints:\n- {record}\nIf blocked:\n- {record}\n",
+            "wrapped onto a bullet": f"{head}{manual}  {record}\n",
+            "nested under a manual check": f"{head}{manual}  - {record}\n",
+            "after an inline clause": f"{head}{manual}Constraints: an example only\n- {record}\n",
+            "nested example section":
+                f"{head}Constraints:\n- Show this example only:\n  Verification:\n  - {record}\n",
+            "nested example section after a blank line":
+                f"{head}Constraints:\n- Show this example only:\n\n  Verification:\n  - {record}\n",
+            "unicode line separators": f"{head}Constraints:\n- Example:\u2028Verification:\u2028- {record}\n",
+        }
+        for name, goal in cases.items():
+            with self.subTest(name), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "goal.md"
+                path.write_text(goal, encoding="utf-8")
+                result = run_benchmark(str(path), "--test-commands", "--yes", "--cwd", tmp)
+                report = json.loads(result.stdout)
+                self.assertEqual(report["execution_plan"], [])
+                self.assertFalse((Path(tmp) / "marker").exists())
+                self.assertIn(report["summary"]["status"], {"MANUAL", "FAIL"})
+
+    def test_only_records_plainly_under_verification_run(self):
+        runs = {
+            "unfenced goal, then conversation", "unfenced goal, then a markdown section",
+            "unfenced goal, then an unrelated code block", "goal in a tilde fence, then a brief",
+            "wrapped bullets, numbered records", "fenced goal, then a brief", "two goals in one fence",
+            "consistently indented goal", "bullets indented under their headings",
+            "goal after an HTML comment", "comment opener inside a record",
+            "goal after inline code that shows a comment opener", "goal after an empty comment",
+            "goal that mentions comments", "byte order mark before a goal",
+            "fenced goal about an unclosed comment", "comment opener inside a record, then an arrow",
+        }
+        self.assertLess(runs, EDGE_CASES.keys())
+        for name, goal in EDGE_CASES.items():
+            with self.subTest(name), tempfile.TemporaryDirectory() as tmp:
+                path = Path(tmp) / "goal.md"
+                path.write_text(goal.replace('"true"', '"touch marker"'), encoding="utf-8")
+                result = run_benchmark(str(path), "--test-commands", "--yes", "--cwd", tmp)
+                report = json.loads(result.stdout)
+                self.assertEqual((Path(tmp) / "marker").exists(), name in runs)
+                self.assertEqual(bool(report.get("execution_plan")), name in runs)
+                if name not in runs:
+                    self.assertIn(report["summary"]["status"], {"MANUAL", "FAIL", "NO_GOALS"})
+
+    def test_records_under_a_standalone_heading_still_run(self):
+        check = '- Command: {"command":"true","cwd":"."}\n'
+        plain = f"/goal Check it.\nDone when:\n- It works.\nVerification:\n{check}\n{check}"
+        for goal in (plain, "".join(f"  {line}" for line in plain.splitlines(keepends=True))):
+            result = run_benchmark(goal, "--test-commands", "--yes")
+            self.assertEqual(result.returncode, 0, result.stdout)
+            self.assertEqual(json.loads(result.stdout)["summary"]["status"], "PASS")
+
+    def test_legacy_goal_is_still_read_for_display_and_suggestions(self):
+        result = run_benchmark("/goal Fix the leak. Done only when `pytest -q` exits 0.", "--test-commands", "--yes")
+        [analysis] = json.loads(result.stdout)["analyses"]
+        self.assertEqual(analysis["verification"], "`pytest -q` exits 0")
+        self.assertEqual(analysis["legacy_command_suggestions"], ["pytest -q"])
+        self.assertEqual(analysis["executable_checks"], [])
+        self.assertEqual(analysis["verification_status"], "MANUAL")
 
     def test_exact_command_bytes_and_cwd_are_preserved(self):
         with tempfile.TemporaryDirectory() as tmp:

@@ -13,7 +13,7 @@ const SCROLL = { offset: 0, bodyRows: 9 }
 const BAND = {
   plugin: PLUGIN,
   component: 'AbovePrompt',
-  props: { hasSurvey: false, isWorking: false, maxRows: 10, bodyColumns: 110, scroll: SCROLL, view: {} },
+  props: { hasSurvey: false, isCollapsed: false, isWorking: false, maxRows: 10, bodyColumns: 110, scroll: SCROLL, view: {} },
 } as const
 const PANE = {
   plugin: PLUGIN,
@@ -190,6 +190,16 @@ describe('band', () => {
     expect(w.commands).toEqual([])
   })
 
+  test('a run order the mod misses can still be given with Authorize run', async ($, on) => {
+    const w = world(on)
+    await invoke($)
+    await reply($, GOOD)
+    const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+    await ui.press({ key: 'run' })
+    await ui.unmount()
+    expect(w.filled).toEqual(['Those decisions are settled; run it now.'])
+  })
+
   test('Ask Claude to fix names each finding in the prompt box', async ($, on) => {
     const w = world(on)
     await invoke($)
@@ -230,6 +240,14 @@ describe('band', () => {
     await invoke($)
     const ui = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, hasSurvey: true } })
     expect(await ui.find({ text: /Goal Orchestrator/ })).toBeUndefined()
+    await ui.unmount()
+  })
+
+  test('collapsed, the band still returns its row: Claude Code hides it and draws the [-]', async ($, on) => {
+    world(on)
+    await invoke($)
+    const ui = await $.ui.mount({ ...BAND, surface: 'terminal', props: { ...BAND.props, isCollapsed: true } })
+    expect(await ui.find({ text: /Goal Orchestrator/ })).toBeDefined()
     await ui.unmount()
   })
 
@@ -286,11 +304,96 @@ describe('guard', () => {
     expect(w.tools.map(call => call.tool)).toEqual(['Bash'])
   })
 
-  test('a proposed goal in draft keeps the approval dialog', async ($, on) => {
+  // `SetGoal` in 2.1.349, `ProposeGoal` in 2.1.288. The types know only the current name.
+  for (const tool of ['SetGoal', 'ProposeGoal'] as Array<'SetGoal'>) {
+    const call = { tool, condition: 'all auth tests pass', ask_user: false }
+
+    test(`warn: ${tool} in draft keeps the approval dialog, and the band warns`, async ($, on) => {
+      const w = world(on)
+      await invoke($)
+      await $.tool.call(call)
+      expect(w.tools).toEqual([{ tool, input: { condition: 'all auth tests pass', ask_user: true } }])
+      expect(await bandText($)).toBe('⚠ Draft mode: Claude proposed a goal. Your approval stays required.')
+    })
+
+    test(`deny: ${tool} in draft is refused`, { options: { guard: 'deny' } }, async ($, on) => {
+      const w = world(on)
+      await invoke($)
+      const denied = await $.tool.call(call)
+      expect(denied.deny).toContain('Skill selection alone does not authorize')
+      expect(w.tools).toEqual([])
+      expect(await bandText($)).toBe('⚠ Draft mode: Claude tried to set a goal. Denied.')
+    })
+
+    test(`deny: ${tool} in run mode passes unchanged`, { options: { guard: 'deny' } }, async ($, on) => {
+      const w = world(on)
+      await invoke($, 'Autonomous: define and run this goal.')
+      await $.tool.call(call)
+      expect(w.tools).toEqual([{ tool, input: { condition: 'all auth tests pass', ask_user: false } }])
+    })
+  }
+
+  for (const words of ['Please wait for my go-ahead.', 'Stop. Do not proceed.', 'Do not create a goal.']) {
+    test(`deny: SetGoal is refused after "Run it now." then "${words}"`, { options: { guard: 'deny' } }, async ($, on) => {
+      const w = world(on)
+      await invoke($)
+      await say($, 'Run it now.')
+      await say($, words)
+      const denied = await $.tool.call({ tool: 'SetGoal', condition: 'all auth tests pass', ask_user: false })
+      expect(denied.deny).toContain('Skill selection alone does not authorize')
+      expect(w.tools).toEqual([])
+    })
+  }
+
+  // Nobody can list every way to set a condition or take an order back, so `deny`
+  // keeps the dialog unless the latest words were only a run order.
+  for (const [first, later] of [
+    ['Run it now.', 'I would rather we left this alone.'],
+    ['Run it now, weather allowing.', undefined],
+    ['Define and run a goal to fix login, budget willing.', undefined],
+  ] as const) {
+    test(`deny: SetGoal keeps the approval dialog after "${later ?? first}"`, { options: { guard: 'deny' } }, async ($, on) => {
+      const w = world(on)
+      await invoke($, 'Autonomous: define and run this goal.')
+      await say($, first)
+      if (later !== undefined) await say($, later)
+      await $.tool.call({ tool: 'SetGoal', condition: 'all auth tests pass', ask_user: false })
+      expect(w.tools).toEqual([{ tool: 'SetGoal', input: { condition: 'all auth tests pass', ask_user: true } }])
+    })
+  }
+
+  test('/goal clear ends the run: the next goal needs a new order', { options: { guard: 'deny' } }, async ($, on) => {
     const w = world(on)
     await invoke($)
-    await $.tool.call({ tool: 'ProposeGoal', condition: 'all auth tests pass', ask_user: false })
-    expect(w.tools[0]?.input).toMatchObject({ condition: 'all auth tests pass', ask_user: true })
+    await say($, 'Run it now.')
+    await runCommand($, 'goal', 'clear')
+    const denied = await $.tool.call({ tool: 'SetGoal', condition: 'all auth tests pass', ask_user: false })
+    expect(denied.deny).toContain('Skill selection alone does not authorize')
+    expect(w.tools).toEqual([])
+  })
+
+  test('/goal clear also ends an order the skill has not read yet', { options: { guard: 'deny' } }, async ($, on) => {
+    const w = world(on)
+    const expand = () => $.skill.prompt({ skill: 'goal-orchestrator:goal-orchestrator', text: 'SKILL.md body' })
+    const propose = () => $.tool.call({ tool: 'SetGoal', condition: 'all auth tests pass', ask_user: false })
+    for (const isActive of [false, true]) {
+      if (isActive) await expand()
+      await say($, 'Run it now.')
+      await runCommand($, 'goal', 'clear')
+      await expand()
+      expect((await propose()).deny).toContain('Skill selection alone does not authorize')
+    }
+    expect(w.tools).toEqual([])
+  })
+
+  test('/clear also ends an order the skill has not read yet', { options: { guard: 'deny' } }, async ($, on) => {
+    const w = world(on)
+    await say($, 'Run it now.')
+    await $.session.end({ reason: 'clear', sessionId: 'session-1' } as never)
+    await $.skill.prompt({ skill: 'goal-orchestrator:goal-orchestrator', text: 'SKILL.md body' })
+    const denied = await $.tool.call({ tool: 'SetGoal', condition: 'all auth tests pass', ask_user: false })
+    expect(denied.deny).toContain('Skill selection alone does not authorize')
+    expect(w.tools).toEqual([])
   })
 
   test('commit and push warn in any mode but run', async ($, on) => {
@@ -317,6 +420,63 @@ describe('guard', () => {
   })
 })
 
+describe('a goal cut off before its end', () => {
+  const CUT = `${GOOD}\n\n**If blocked:**\n- Report the failing test.`
+  const REJECTED = /line 13 .*'\*\*If blocked:\*\*'/
+
+  test('the band needs fixes and offers no shortened goal', async ($, on) => {
+    const w = world(on)
+    await invoke($)
+    await reply($, CUT)
+    expect(await bandText($)).toMatch(/needs fixes · \d{3}\/4,000 · ✗1 ⚠1$/)
+    const ui = await $.ui.mount({ ...BAND, surface: 'terminal' })
+    expect(await ui.find({ key: 'stage' })).toBeUndefined()
+    expect(await ui.find({ key: 'copy' })).toBeUndefined()
+    await ui.press({ key: 'fix' })
+    await ui.unmount()
+    expect(w.filled).toHaveLength(1)
+    expect(w.filled[0]).toMatch(REJECTED)
+    expect(w.filled[0]).toContain('do not start it')
+  })
+
+  test('the Inspector shows the rejected line and offers no shortened goal', async ($, on) => {
+    world(on)
+    await invoke($)
+    await reply($, CUT)
+    const ui = await $.ui.mount({ ...PANE, surface: 'terminal' })
+    expect(await ui.find({ type: 'Text', text: REJECTED })).toBeDefined()
+    expect(await ui.find({ type: 'Text', text: /cannot be put in the prompt or copied.*Claude's reply/ })).toBeDefined()
+    expect(await ui.find({ key: 'stage' })).toBeUndefined()
+    expect(await ui.find({ key: 'copy' })).toBeUndefined()
+    expect(await ui.find({ key: 'fix' })).toBeDefined()
+    await ui.unmount()
+  })
+
+  test('/goal-orchestrator-handover says what to fix and stages nothing', async ($, on) => {
+    const w = world(on)
+    await invoke($)
+    await reply($, CUT)
+    const out = await runCommand($, 'goal-orchestrator-handover')
+    expect(out.text).toMatch(/^Not staged\./)
+    expect(out.text).toMatch(REJECTED)
+    expect(w.filled).toEqual([])
+    expect(w.copied).toEqual([])
+  })
+
+  test('the whole goal, later, is ready again; a later cut is caught', async ($, on) => {
+    const w = world(on)
+    await invoke($)
+    await reply($, CUT)
+    await reply($, GOOD)
+    expect(await bandText($)).toContain('handover ready')
+    await runCommand($, 'goal-orchestrator-handover')
+    expect(w.filled).toEqual([GOOD])
+    expect(w.copied).toEqual([GOOD])
+    await reply($, CUT)
+    expect(await bandText($)).toContain('needs fixes')
+  })
+})
+
 describe('Goal Inspector pane', () => {
   for (const surface of ['terminal', 'desktop'] as const) {
     test(`${surface}: checks are a picker and the selection shows its finding`, async ($, on) => {
@@ -340,6 +500,20 @@ describe('Goal Inspector pane', () => {
     expect(await ui.find({ type: 'Select' })).toBeUndefined()
     expect(await ui.find({ type: 'Text', text: /npm run lint/ })).toBeDefined()
     await ui.unmount()
+  })
+
+  test('Authorize run is offered for the latest draft until a run is authorized', async ($, on) => {
+    const w = world(on)
+    await invoke($)
+    await reply($, GOOD)
+    const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+    await ui.press({ key: 'run' })
+    expect(w.filled).toEqual(['Those decisions are settled; run it now.'])
+    await ui.unmount()
+    await say($, w.filled[0]!)
+    const later = await $.ui.mount({ ...PANE, surface: 'desktop' })
+    expect(await later.find({ key: 'run' })).toBeUndefined()
+    await later.unmount()
   })
 
   test('with no draft it offers the route switch', async ($, on) => {

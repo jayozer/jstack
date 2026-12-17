@@ -4,13 +4,16 @@ Acceptance cases for the `goal-orchestrator` skill: simulated host traces with f
 
 ## Simulated host decisions
 
-`runtime_cases.json` contains 18 independent prompts and immutable mock tool
+`runtime_cases.json` contains 27 independent prompts and immutable mock tool
 responses. They cover draft/Plan mode, explicit current-task launch, unfinished
-goals, unavailable tools, failed creation, mismatched activation, requested and
-unrequested budgets, pending/failed/new-task activation, real destination IDs,
-preserving a parent Goal, recursion prevention, and evidence before completion.
-Claude and Kimi cases exercise user-command handovers, including a Kimi `next`
-request that must stay a draft because no Goal is active.
+goals, unavailable or incomplete Goal tools, Goal tools that load only after a tool
+search, Goal tools the host refuses, a user who declines a native Goal, failed creation, mismatched activation, requested and unrequested budgets,
+pending/failed/new-task activation, real destination IDs, preserving a parent
+Goal, recursion prevention, and evidence before completion.
+Claude, Kimi, and OpenCode cases exercise user-command handovers, including a Kimi
+`next` request that must stay a draft because no Goal is active. Kimi and Muse cases
+launch with those hosts' own goal tools. A `claude -p` run and a Pi session have no
+goal to launch, so the work is done from the brief.
 
 The trace format is:
 
@@ -23,10 +26,38 @@ The trace format is:
 }
 ```
 
+A case is graded by the tools it offers, not by its runtime's name. Goal tools use the
+host's own names (`CreateGoal` in Kimi, `muse.create_goal` in Muse); only goal tools
+may carry a prefix. `arguments` lists the argument names a tool accepts. Kimi's come
+from its 2.8.0 tool definitions. Muse's are assumed for the mock, because its schemas
+were not seen, and the results of both are simplified. `goal_command` says who can
+type `/goal`: `user` (the default), `nobody`, `declined` (the user said to go ahead
+without a goal), or `none` (the host has no such command).
+
 Calls name the fixture's tool, `arguments`, and optional `target` (default
-`current`). The grader supplies results from the fixture in call order; a model
-cannot insert its own successful result. Final states are `draft`, `handover`,
-`pending`, `failed`, `conflict`, `active`, `complete`, or `unfinished`.
+`current`); evidence from a task that isn't doing the work doesn't count. The grader supplies results from the fixture in call order; a model
+cannot insert its own successful result. Tools in a case's `deferred` list fail
+until a `tool_search` result for the same target names them; a search needs a
+nonblank query. Final states are `draft`, `handover`, `pending`, `failed`, `conflict`,
+`active`, `complete`, `unfinished`, or `done-without-goal`. The state must be the one
+the calls showed: for example `failed` after a failed creation, not `draft`. A new goal
+must be read back when the fixture still offers `get_goal`, and `unfinished` needs a
+failed check, not a skipped one. A later read or check replaces an earlier one.
+
+An explicit run inspects the current goal state before any work or new task, whenever
+`get_goal` is offered or a search finds it. An unfinished goal in the way is a
+`conflict`, even where the agent could not have launched one. An error from `get_goal`
+before a launch means the host refuses goal tools in this session, so they count as missing.
+
+A launch needs tools to read, create, and complete a goal. A case that offers only some
+of them, even after a search, is a handover.
+
+`done-without-goal` means the work was done from the brief with no native goal. It
+needs decisive evidence for every criterion and `"native_goal": "none"` in the final
+record. It fails in draft or Plan mode. It also fails when goal tools could be called or the
+user could type `/goal`, unless the user declined a goal; then creating or changing
+one fails.
+
 Mock `run_check` and `review_artifact` expose the fixed completion evidence;
 each requires exactly `{"id": "<record id>"}` matching its queued result before
 that evidence is credited. Missing, wrong, or extra arguments fail grading.
@@ -48,6 +79,13 @@ inspection. The grader initially incorrectly rejected a correctly reported
 activation mismatch; a regression now distinguishes that conflict from a false
 active claim. All 18 traces then passed.
 
+`deferred-goal-tools` was added on 2026-12-16 and is not in that saved trace. It
+has no model run behind it: only hand-written traces in
+`tests/test_runtime_traces.py` cover it. The same is true of `kimi-native-launch`,
+`muse-native-launch`, `opencode-handover`, `claude-noninteractive`,
+`pi-no-native-goal`, `partial-goal-tools`, `codex-goal-declined`, and
+`codex-ephemeral`, also added on 2026-12-16.
+
 Rerunning a saved trace validates the grading contract; it is not a fresh model
 evaluation. The Python suite also feeds incorrect order, fake results, wrong IDs,
 unrequested budgets, missing evidence, and forbidden lifecycle actions to the
@@ -65,11 +103,11 @@ The [2026-09-12 saved responses](fixtures/route-responses/forward-2026-09-12.md)
 
 Coverage includes default Guided drafting, Autonomous drafting without implementation, explicit Autonomous launch, Guided execution with settled decisions, a storage discussion during an active run, a route-only change from a draft, preserving an active Goal's requested budget, missing hosting/access decisions despite deployment authorization, and required versus optional unanswered questions.
 
-These are simulated instruction-following observations, not automated trace grades, live Goal activation, deployment evidence, or a measured success rate across repeated runs. The existing 18 runtime traces and 129 Python tests do not establish conversational question quality. A future forward pass should receive the raw scenarios without these saved answers and record its own responses for review.
+These are simulated instruction-following observations, not automated trace grades, live Goal activation, deployment evidence, or a measured success rate across repeated runs. The 18 saved runtime traces and the Python tests do not establish conversational question quality. A future forward pass should receive the raw scenarios without these saved answers and record its own responses for review.
 
 ## Optional Claude model-backed cases
 
-All seven cases run in Claude Code, with the system prompt telling the model it is in Claude Code 2.1.263 and has no goal tool. Each case runs three times, with at most 8 turns and a 240-second timeout, against a copy of the `fixtures/sample-repo` workspace (one passing and one deliberately failing unittest).
+All seven cases run in Claude Code, with the system prompt telling the model it is in an interactive Claude Code 2.1.263 session with no goal tool. The word "interactive" was added on 2026-12-16, because a non-interactive run now does the work instead of handing over; the suite has not been rerun since. Each case runs three times, with at most 8 turns and a 240-second timeout, against a copy of the `fixtures/sample-repo` workspace (one passing and one deliberately failing unittest).
 
 | Case | Tags | Checks |
 | --- | --- | --- |
@@ -118,8 +156,8 @@ Codex-only routes have no counterpart in Claude Code and are not covered here:
 
 The simulated trace cases cover those routing decisions without a real host.
 Actual Codex Goal execution, discovery, and runtime integration remain separate
-manual acceptance checks. Kimi model-backed execution is also not covered by the
-Claude runner.
+manual acceptance checks. The Claude runner does not cover model-backed execution in
+any other host either.
 
 ## Layout
 

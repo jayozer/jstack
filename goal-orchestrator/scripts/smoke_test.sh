@@ -38,6 +38,16 @@ if [ ${#VALIDATOR[@]} -eq 0 ]; then
     bad "PyYAML is required to validate the standalone copy"
 elif "${VALIDATOR[@]}" "$KIT/scripts/validate_skills.py" --check-content --skill-dir "$TMP/goal-orchestrator"; then ok; else bad "standalone copy references"; fi
 
+step "2c. A bundled file named like an agent instruction file is rejected"
+touch "$TMP/goal-orchestrator/references/Claude.md"
+if [ ${#VALIDATOR[@]} -eq 0 ]; then
+    echo "   SKIP: PyYAML not installed"
+else
+    OUT="$("${VALIDATOR[@]}" "$KIT/scripts/validate_skills.py" --skill-dir "$TMP/goal-orchestrator" 2>&1)"
+    STATUS=$?
+    if [ "$STATUS" -eq 1 ] && echo "$OUT" | grep -q 'Claude.md: named like an agent instruction file'; then ok; else bad "instruction-file name accepted (exit $STATUS)"; fi
+fi
+
 step "3. Standard-library parser and benchmark regressions"
 if python3 -m unittest discover -s "$KIT/tests" -p 'test_*.py'; then ok; else bad "unittest regressions"; fi
 
@@ -62,6 +72,14 @@ step "5b. Kimi lifecycle syntax is filtered with --runtime kimi"
 printf '/goal status\n/goal replace new objective\n/goal next queued objective\n/goal next manage\n' > "$TMP/kimi-prose.md"
 OUT="$(python3 "$KIT/scripts/extract_goal.py" "$TMP/kimi-prose.md" --runtime kimi 2>&1)"
 if echo "$OUT" | grep -q "No goals found"; then ok; else bad "Kimi controls extracted as new objectives"; fi
+
+step "5c. Lifecycle syntax is filtered for every other host"
+BAD=""
+for PAIR in "muse:edit new objective" "muse:clear" "opencode:pause" "grok:status" "copilot:off"; do
+    OUT="$(python3 "$KIT/scripts/extract_goal.py" "/goal ${PAIR#*:}" --runtime "${PAIR%%:*}" 2>&1)"
+    echo "$OUT" | grep -q "No goals found" || BAD="$BAD $PAIR;"
+done
+if [ -z "$BAD" ]; then ok; else bad "controls extracted as objectives:$BAD"; fi
 
 step "6. A typo'd filename is an error, not silent goal text"
 OUT="$(python3 "$KIT/scripts/extract_goal.py" no-such-file.md 2>&1)"

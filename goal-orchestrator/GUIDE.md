@@ -1,6 +1,6 @@
 # Goal Orchestrator Guide
 
-This guide explains how to turn broad work into safe, measurable native goals. The shared operational rules live in [the skill](skills/goal-orchestrator/SKILL.md); the bundled runtime references adapt them to Codex, Claude Code, or Kimi Code.
+This guide explains how to turn broad work into safe, measurable native goals. The shared operational rules live in [the skill](skills/goal-orchestrator/SKILL.md); the bundled runtime references adapt them to each host. The walkthrough below uses Codex; [Select the host before launch](#select-the-host-before-launch) covers the others.
 
 ## Contents
 
@@ -166,7 +166,7 @@ Completion requires evidence for the full objective. Tests establish only the be
 
 ## The Two-Layer Model
 
-Native Codex Goal mode and `goal-orchestrator` solve different problems:
+Native goal mode and `goal-orchestrator` solve different problems:
 
 - **Native `/goal`** keeps a persistent target attached to the task and continues working toward it.
 - **`$goal-orchestrator`** discovers the real outcome, constraints, approval points, and proof needed before execution.
@@ -249,8 +249,8 @@ Constraints:
 - <scope, compatibility, approval, or non-goal boundary>
 
 Verification:
-- Command: {"command": "<focused command>", "cwd": "<project directory>", "expected_exit": 0, "evidence": "show the test summary"}
-- Command: {"command": "<broader command>", "cwd": "<project directory>", "expected_exit": 0, "evidence": "show the test summary"}
+- Command: {"command": "<focused command>", "cwd": "<project directory>", "expected_exit": 0, "evidence": "show the new regression test passing by name"}
+- Command: {"command": "<broader command>", "cwd": "<project directory>", "expected_exit": 0, "evidence": "show the full-suite summary line with no failures"}
 - Manual: Review the final diff for unrelated changes and record the result.
 
 If blocked:
@@ -261,7 +261,7 @@ The goal body becomes the execution prompt and completion criteria. Keep it at o
 
 Replace all placeholders before launch. Native goals also accept prose verification criteria; explicit `Command:` records are required only for execution by the optional repository helper described below.
 
-Each verification bullet names the output that proves it. Claude’s native evaluator judges conversation evidence. In every host, report the decisive output or observation so completion can be reviewed.
+Each verification bullet names the output that proves it; a bare "stdout", "output", or "passes" is not evidence. Claude’s native evaluator judges conversation evidence. In every host, report the decisive output or observation so completion can be reviewed.
 
 ### Good objective
 
@@ -288,7 +288,7 @@ Verification:
 
 ### Budgets
 
-In Codex, do not insert a conventional turn limit into every goal; pass the native token budget only when the user explicitly requests one. In Claude Code, offer an optional turn or time clause; do not claim that a Codex token budget was applied. In Kimi Code, put stop conditions in the objective and keep queue controls separate. A budget or cap limits a run; reaching it is an unsuccessful stop, not completion.
+In Codex, do not insert a conventional turn limit into every goal; pass the native token budget only when the user explicitly requests one. In Claude Code, offer an optional turn or time clause; do not claim that a Codex token budget was applied. In Kimi Code, use `SetGoalBudget` only for a limit the user stated, and keep queue controls separate. A budget or cap limits a run; reaching it is an unsuccessful stop, not completion.
 
 ## Launch and Lifecycle
 
@@ -300,11 +300,11 @@ Before an explicit launch:
 4. Confirm the workspace, dirty tree, verification commands, and approval points.
 5. Start the goal without changing sandbox or approval settings.
 
-After launch or handover, report a launch record: the runtime (Codex, Claude Code, or Kimi Code) and available capabilities, workspace (repository path, branch, commit, and relevant existing changes), destination (current task, new Codex task with its real identifier, or user handover), goal state with the observation that establishes it, and budget or textual stop condition. State whether a requested limit was actually applied. In Codex, matching post-creation `get_goal` state establishes activation; a displayed command in any host is only a handover.
+After launch or handover, report a launch record: the runtime, launch path, and available capabilities, workspace (repository path, branch, commit, and relevant existing changes), destination (current task, new Codex task with its real identifier, or user handover), goal state with the observation that establishes it, and budget or textual stop condition. State whether a requested limit was actually applied. Where the agent has goal tools, only a matching read-back after creation establishes activation. A displayed command in any host is only a handover.
 
 ### Launch in the current task
 
-This is the default destination when the user says only "start," "run," or "execute." In Codex, confirm that `get_goal`, `create_goal`, and `update_goal` are available, then inspect the current task with `get_goal`. If an unfinished Goal already exists, preserve it; continue it when the user requests continuation of that same Goal, or surface a conflict before launching different work. Otherwise call `create_goal` here and verify the stored objective and requested budget with `get_goal`. If required tools are unavailable, return the exact goal text with state "not launched: unavailable tools." Claude Code and Kimi Code follow their own launch/handover references.
+This is the default destination when the user says only "start," "run," or "execute." In Codex, confirm that `get_goal`, `create_goal`, and `update_goal` are available. Codex may load them on demand: if they aren't listed, search for them with the host's tool search (names may appear as `goals.get_goal`), and treat them as missing only after that search finds nothing. Then inspect the current task with `get_goal`. If an unfinished Goal already exists, preserve it; continue it when the user requests continuation of that same Goal, or surface a conflict before launching different work. Otherwise call `create_goal` here and verify the stored objective and requested budget with `get_goal`. If required tools are still missing, return the exact goal text with state "not launched: unavailable tools," or do the work from the brief when nobody can type `/goal` ([path 3](#select-the-host-before-launch)). Other hosts follow their own references.
 
 ### Launch in a new Codex task
 
@@ -321,7 +321,7 @@ Use this route only when the user explicitly asks for a new, separate, parallel,
    Launch the native Goal in this task. Do not create another task.
    ```
 
-6. Tell the destination to inspect its own Goal state, call `create_goal`, inspect again, and report that the Goal is active.
+6. Tell the destination to search for its Goal tools if they aren't listed, inspect its own Goal state, call `create_goal`, inspect again, and report that the Goal is active.
 7. Treat `create_thread` as asynchronous. A temporary `clientThreadId` is not a usable `threadId`; wait for the real task identifiers, then use `wait_threads` or `read_thread` to inspect activation evidence. Read outputs when needed to confirm the destination's post-creation `get_goal` result matches the objective and budget; an unsupported active claim is insufficient.
 8. Open the new task in the Codex UI only when the user asks to see it.
 
@@ -337,7 +337,7 @@ Codex provides these user controls:
 
 The agent should not silently invoke those lifecycle controls. New authority, irreversible actions, or material product decisions still require the user.
 
-The [Codex reference](skills/goal-orchestrator/references/codex.md) records the native tool contract and current sources. The three-turn blocked rule and native budget argument belong to Codex, not to Claude or Kimi. Each runtime reference carries a last-checked date; inspect actual capabilities before launch.
+The [Codex reference](skills/goal-orchestrator/references/codex.md) records the native tool contract and current sources. Blocked rules and budgets differ by host: Codex and Kimi each have their own three-turn rule, and Claude Code has none. Each runtime reference carries a last-checked date; inspect actual capabilities before launch.
 
 ## Delegate Independent Work
 
@@ -411,17 +411,34 @@ Use supervised planning or execution with explicit approval points. A persistent
 
 ## Select the host before launch
 
-The entry skill keeps the shared workflow and loads only the applicable
+The entry skill keeps the shared workflow and loads one reference:
 [Codex](skills/goal-orchestrator/references/codex.md),
-[Claude Code](skills/goal-orchestrator/references/claude.md), or
-[Kimi Code](skills/goal-orchestrator/references/kimi.md) reference. Identify the app
-from the environment and exposed tools, never from the model's name.
+[Claude Code](skills/goal-orchestrator/references/claude-code.md),
+[Kimi Code](skills/goal-orchestrator/references/kimi.md),
+[Muse Code](skills/goal-orchestrator/references/muse.md),
+[OpenCode](skills/goal-orchestrator/references/opencode.md), or
+[other agents](skills/goal-orchestrator/references/other-agents.md). Identify the
+app from the environment and exposed tools, never from the model's name.
 
-Claude and Kimi normally hand over user `/goal` commands. Displaying one is not a
-launch. Codex requires preflight state inspection, creation, and a matching
-post-creation state in the actual destination task. If those tools are missing,
-report a handover. If task setup or activation is pending or fails, report that
-state and preserve the requested destination.
+For an explicit run, what the agent can do picks the launch path. If you say to go
+ahead without a native goal, that comes first: the agent uses path 3 on any host and
+creates no goal. It still checks for an unfinished goal, and stops to report one.
+
+1. **Goal tools that read, create, and complete a goal** (Codex, Kimi, and Muse have
+   them): inspect state, preserve an unfinished goal, create the goal, read it back,
+   then work under it. If the tools aren't listed, search for them first.
+2. **A `/goal` command only you can type** (Claude Code, OpenCode, and others): the
+   agent hands over the exact text and stops. Displaying it is not a launch.
+3. **No native goal:** the agent does the authorized work from the brief. It says up
+   front that nothing continues the work after the session stops, verifies every
+   criterion, and never reports a goal as created, active, or completed.
+
+Path 3 also applies when a host has `/goal` but nobody can type it (`claude -p`,
+`opencode run`, a subagent). To use a drafted goal on a host with no `/goal`, paste
+it as an ordinary prompt without the `/goal ` prefix.
+
+If task setup or activation is pending or fails, report that state and preserve the
+requested destination.
 
 Keep current permissions. If a host reports a trust, hook, or capability problem,
 record the diagnostic; do not change policy to force autonomous execution. Use

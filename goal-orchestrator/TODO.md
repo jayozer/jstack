@@ -1,36 +1,29 @@
 # TODO
 
-## SKILL.md: require Command records to name the output that proves the check
+## Confirm the evidence wording with the paid eval
 
-**Filed:** 2026-09-14, from the draft-mode eval suite (`evals/11-` to `evals/17-`).
-
-**Problem.** In section 4 ("Draft the Native Goal"), the template shows
-`"evidence": "<output to show>"` but never says the field must name what the
-output has to contain. In practice the skill sometimes emits
-`"evidence": "stdout"` or `"evidence": "full output"`, which tells the executor
-nothing about what a passing run looks like. Case `15-draft-oversized-context`
-failed its `verification-names-evidence` grader in 3 of 3 runs on exactly this;
-case `13-draft-vague-define-done` failed once on `"evidence": "clean output"`.
-
-**Change to make.** In SKILL.md section 4, after the template, add a rule along
-the lines of:
-
-> Each Command record's `evidence` field names what the output must show: the
-> summary line, the printed value, the exit code, or the file content to quote.
-> A bare "stdout", "output", or "passes" is not evidence.
-
-Consider the same sentence in `references/verification.md` where the record
-schema is defined, and in `examples/verification-goal.md`.
-
-**How to verify.** Re-run the draft-mode suite:
+SKILL.md section 4, `references/verification.md`, and
+`examples/verification-goal.md` now say that a Command record's `evidence` names
+what the output must show (2.3.0). No model has been run against the new wording.
+Still to do, from `goal-orchestrator/`:
 
 ```bash
 claude plugin eval . --tag draft-mode --ablation with-without --scaffold --judge-model sonnet --max-cost-usd 12
 ```
 
-The `verification-names-evidence` grader on cases 11 to 15 should pass in the
-with-plugin arm; case 15's with-arm score should move from about 0.84 toward
-1.00. Baseline (without-plugin) scores should not change.
+`verification-names-evidence` should pass on cases 11 to 15 in the with-plugin
+arm, and case 15 should move from about 0.84 toward 1.00. Baseline scores should
+not change.
 
-**Not done during eval authoring** because the plugin under test is read-only
-while its suite is being calibrated.
+## Run the launch paths in real hosts
+
+2.4.0 picks a launch path by what the agent can do. On 2026-12-16 Codex, Claude
+Code, Kimi Code, Muse Code, and OpenCode each fixed one small bug in a
+non-interactive run. The new trace cases have hand-written traces only. Still to do, with authorized model runs:
+
+- the handover in an interactive Claude Code or OpenCode session, with the user
+  submitting `/goal`, and the mod's panel and guard in a real terminal;
+- budgets, an unfinished goal, and the blocked state in Kimi Code and Muse Code,
+  noting Muse's argument names;
+- any agent in `references/other-agents.md`;
+- the paid eval's launch cases, whose prompts now say the session is interactive.

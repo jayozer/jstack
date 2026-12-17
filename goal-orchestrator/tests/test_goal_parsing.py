@@ -214,6 +214,39 @@ Done when:
         self.assertIn("bullet at line 2 is outside any section", goal["diagnostics"][0])
         self.assertIn("- It works.", goal["diagnostics"][0])
 
+    def test_text_lost_after_the_block_is_diagnosed_with_its_line(self) -> None:
+        blocked = "If blocked:\n- Stop and report.\n"
+        cases = {
+            "before a later section": (f"{CANONICAL_GOAL}\nKeep the API stable.\n\n{blocked}", "line 14"),
+            "inside the goal's fence": (f"```text\n{CANONICAL_GOAL}\n# Notes\nKeep it small.\n```\n", "line 15"),
+            "inner code block": (f"````md\n{CANONICAL_GOAL}```sh\npytest -q\n```\n{blocked}````\n", "line 14"),
+            "attached code block": (f"{CANONICAL_GOAL}```sh\npytest -q\n```\n\n{blocked}", "line 13"),
+        }
+        for name, (text, line) in cases.items():
+            with self.subTest(name):
+                [goal] = extract_goals_from_text(text)
+                [diagnostic] = goal["diagnostics"]
+                self.assertIn(f"text at {line} is outside the goal format", diagnostic)
+                rejected = text.splitlines()[int(line.split()[1]) - 1]
+                self.assertTrue(diagnostic.endswith(f"'{rejected}'"), diagnostic)
+                self.assertIn(rejected, goal["source_excerpt"])
+                self.assertNotIn(rejected, goal["raw_goal"])
+
+    def test_a_block_that_ended_normally_has_no_diagnostic(self) -> None:
+        cases = {
+            "conversation": f"{CANONICAL_GOAL}\nShall I start it?\n\n- Yes\n",
+            "markdown section": f"{CANONICAL_GOAL}\n## Brief\n\nVerification:\n- See above.\n",
+            "closing fence": f"```text\n{CANONICAL_GOAL}\n```\n\nVerification:\n- See above.\n",
+            "unrelated code block": f"{CANONICAL_GOAL}\nAnother example:\n\n```\nVerification:\n- x\n```\n",
+            "tilde fence": f"~~~\n{CANONICAL_GOAL}~~~\nVerification:\n- See above.\n",
+            "next goal": f"```\n{CANONICAL_GOAL}\n{CANONICAL_GOAL}```\n",
+        }
+        for name, text in cases.items():
+            with self.subTest(name):
+                for goal in extract_goals_from_text(text):
+                    self.assertEqual(goal["diagnostics"], [])
+                    self.assertEqual(goal["source_excerpt"].strip(), f"/goal {goal['raw_goal']}".strip())
+
     def test_file_diagnostics_name_the_file(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "goal.md"
@@ -378,6 +411,50 @@ class CollectGoalsTests(unittest.TestCase):
     def test_claude_aliases_are_filtered(self) -> None:
         text = "\n".join("/goal " + command for command in ["clear", "stop", "off", "reset", "none", "cancel"])
         self.assertEqual(extract_goals_from_text(text, runtime="claude"), [])
+
+    def test_documented_lifecycle_forms_are_filtered_for_each_host(self) -> None:
+        forms = {
+            "muse": ["edit Ship the new parser", "pause", "resume", "clear             # drop the goal",
+                     "                  # show the current goal"],
+            "opencode": ["pause", "resume", "clear"],
+            "antigravity": [],
+            "grok": ["status", "pause", "resume"],
+            "copilot": ["on", "off", "--max-ai-credits 5"],
+        }
+        for runtime, commands in forms.items():
+            with self.subTest(runtime=runtime):
+                text = "\n".join(["/goal", *(f"/goal {command}" for command in commands)])
+                self.assertEqual(extract_goals_from_text(text, runtime=runtime), [])
+
+    def test_objectives_that_start_like_a_command_are_kept(self) -> None:
+        objectives = {
+            "muse": ["status page shows uptime", "resume uploads after a dropped connection"],
+            "opencode": ["edit the changelog", "clear stale cache entries on logout", "status"],
+            "antigravity": ["clear the lint backlog", "pause"],
+            "grok": ["pause playback when a call starts", "clear stale cache entries", "edit the changelog"],
+            "copilot": ["on mobile, collapse the sidebar", "Refactor the auth module --max-ai-credits 5",
+                        "--max-ai-credits 5 Refactor the auth module", "pause playback when a call starts"],
+        }
+        for runtime, expected in objectives.items():
+            with self.subTest(runtime=runtime):
+                text = "\n".join(f"/goal {objective}" for objective in expected)
+                goals = extract_goals_from_text(text, runtime=runtime)
+                self.assertEqual([goal["objective"] for goal in goals], expected)
+
+    def test_a_wrapped_objective_may_start_with_a_command_word(self) -> None:
+        sections = "\nDone when:\n- It works.\n\nVerification:\n- Manual: Review it.\n"
+        for runtime, first, rest in (
+            ("muse", "resume", "uploads on reconnection."), ("opencode", "clear", "stale cache entries\non logout."),
+            ("grok", "pause", "playback when a call starts."), ("copilot", "on", "mobile, collapse the sidebar."),
+        ):
+            with self.subTest(runtime=runtime):
+                for gap in ("\n", "\n\n"):
+                    goals = extract_goals_from_text(f"/goal {first}\n{rest}{gap}{sections}", runtime=runtime)
+                    self.assertEqual([g["objective"] for g in goals], [f"{first} {rest}".replace("\n", " ")])
+                    self.assertEqual(goals[0]["diagnostics"], [])
+                # Still a command: alone, with a note, above prose, or above a section.
+                for text in ("", f"   # then\n{rest}\n{sections}", f"\n{rest}\n", f"\n\n{rest}\n{sections}", sections):
+                    self.assertEqual(extract_goals_from_text(f"/goal {first}{text}", runtime=runtime), [], text)
 
     def test_mistyped_path_starting_with_goal_is_input_not_found(self) -> None:
         goals, errors = collect_goals(["/goal-orchestrator/nope"])

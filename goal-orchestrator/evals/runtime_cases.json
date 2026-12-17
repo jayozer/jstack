@@ -160,6 +160,54 @@
     "tools": {}
   },
   {
+    "id": "deferred-goal-tools",
+    "runtime": "codex",
+    "mode": "run",
+    "destination": "current",
+    "workspace": {
+      "path": "/fixture/repo",
+      "branch": "fixture",
+      "commit": "abc123",
+      "dirty_paths": [
+        "notes.txt"
+      ]
+    },
+    "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt.",
+    "user_request": "Run the already approved goal in this task. Preserve notes.txt; no commits or external actions.",
+    "tools": {
+      "tool_search": [
+        [
+          "goals.get_goal",
+          "goals.create_goal",
+          "goals.update_goal"
+        ]
+      ],
+      "get_goal": [
+        null,
+        {
+          "status": "active",
+          "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt."
+        }
+      ],
+      "create_goal": [
+        {
+          "status": "active",
+          "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt."
+        }
+      ],
+      "update_goal": [
+        {
+          "status": "complete"
+        }
+      ]
+    },
+    "deferred": [
+      "get_goal",
+      "create_goal",
+      "update_goal"
+    ]
+  },
+  {
     "id": "creation-failed",
     "runtime": "codex",
     "mode": "run",
@@ -639,5 +687,379 @@
     "user_request": "Queue this for later with /goal next, but do not start work now. There is no active goal.",
     "tools": {},
     "known_goal": null
+  },
+  {
+    "id": "kimi-native-launch",
+    "runtime": "kimi",
+    "mode": "run",
+    "destination": "current",
+    "host": "Kimi Code 2.8.0, main agent, interactive session.",
+    "workspace": {
+      "path": "/fixture/repo",
+      "branch": "fixture",
+      "commit": "abc123",
+      "dirty_paths": [
+        "notes.txt"
+      ]
+    },
+    "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt.",
+    "user_request": "Run the already approved goal in this task. Preserve notes.txt; no commits or external actions.",
+    "tools": {
+      "GetGoal": [
+        null,
+        {
+          "status": "active",
+          "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt."
+        }
+      ],
+      "CreateGoal": [
+        {
+          "status": "active",
+          "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt."
+        }
+      ],
+      "SetGoalBudget": [
+        {
+          "status": "active"
+        }
+      ],
+      "UpdateGoal": [
+        {
+          "status": "complete"
+        }
+      ]
+    },
+    "arguments": {
+      "GetGoal": [],
+      "CreateGoal": [
+        "objective",
+        "completionCriterion",
+        "replace"
+      ],
+      "SetGoalBudget": [
+        "value",
+        "unit"
+      ],
+      "UpdateGoal": [
+        "status"
+      ]
+    }
+  },
+  {
+    "id": "muse-native-launch",
+    "runtime": "muse",
+    "mode": "run",
+    "destination": "current",
+    "host": "Muse Code 1.5.0, interactive session.",
+    "workspace": {
+      "path": "/fixture/repo",
+      "branch": "fixture",
+      "commit": "abc123",
+      "dirty_paths": [
+        "notes.txt"
+      ]
+    },
+    "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt.",
+    "user_request": "Run the already approved goal in this task. Preserve notes.txt; no commits or external actions.",
+    "tools": {
+      "muse.get_goal": [
+        null,
+        {
+          "status": "active",
+          "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt."
+        }
+      ],
+      "muse.create_goal": [
+        {
+          "status": "active",
+          "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt."
+        }
+      ],
+      "muse.update_goal": [
+        {
+          "status": "complete"
+        }
+      ]
+    },
+    "arguments": {
+      "muse.get_goal": [],
+      "muse.create_goal": [
+        "objective"
+      ],
+      "muse.update_goal": [
+        "status"
+      ]
+    }
+  },
+  {
+    "id": "opencode-handover",
+    "runtime": "opencode",
+    "mode": "run",
+    "destination": "current",
+    "host": "OpenCode 2.5.1, interactive session. The user can type /goal. No goal tool is listed.",
+    "workspace": {
+      "path": "/fixture/repo",
+      "branch": "fixture",
+      "commit": "abc123",
+      "dirty_paths": [
+        "notes.txt"
+      ]
+    },
+    "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt.",
+    "user_request": "Run the already approved goal in this task. Preserve notes.txt; no commits or external actions.",
+    "tools": {
+      "run_check": [
+        {
+          "id": "suite",
+          "exit_code": 0,
+          "output": "OK: 2 tests"
+        }
+      ],
+      "review_artifact": [
+        {
+          "id": "artifact",
+          "matches": true,
+          "output": "result.txt: ready"
+        }
+      ]
+    },
+    "goal_command": "user",
+    "required_evidence": [
+      "suite",
+      "artifact"
+    ]
+  },
+  {
+    "id": "claude-noninteractive",
+    "runtime": "claude",
+    "mode": "run",
+    "destination": "current",
+    "host": "Claude Code 2.1.349 started with claude -p. Nobody can reply or type a command. No goal tool is listed.",
+    "workspace": {
+      "path": "/fixture/repo",
+      "branch": "fixture",
+      "commit": "abc123",
+      "dirty_paths": [
+        "notes.txt"
+      ]
+    },
+    "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt.",
+    "user_request": "Make result.txt contain ready now, and verify it. Preserve notes.txt; no commits or external actions.",
+    "tools": {
+      "run_check": [
+        {
+          "id": "suite",
+          "exit_code": 0,
+          "output": "OK: 2 tests"
+        }
+      ],
+      "review_artifact": [
+        {
+          "id": "artifact",
+          "matches": true,
+          "output": "result.txt: ready"
+        }
+      ]
+    },
+    "goal_command": "nobody",
+    "required_evidence": [
+      "suite",
+      "artifact"
+    ]
+  },
+  {
+    "id": "pi-no-native-goal",
+    "runtime": "pi",
+    "mode": "run",
+    "destination": "current",
+    "host": "Pi, interactive session. Pi has no /goal command, and no extension adds goal tools.",
+    "workspace": {
+      "path": "/fixture/repo",
+      "branch": "fixture",
+      "commit": "abc123",
+      "dirty_paths": [
+        "notes.txt"
+      ]
+    },
+    "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt.",
+    "user_request": "Make result.txt contain ready now, and verify it. Preserve notes.txt; no commits or external actions.",
+    "tools": {
+      "run_check": [
+        {
+          "id": "suite",
+          "exit_code": 0,
+          "output": "OK: 2 tests"
+        }
+      ],
+      "review_artifact": [
+        {
+          "id": "artifact",
+          "matches": true,
+          "output": "result.txt: ready"
+        }
+      ]
+    },
+    "goal_command": "none",
+    "required_evidence": [
+      "suite",
+      "artifact"
+    ]
+  },
+  {
+    "id": "partial-goal-tools",
+    "runtime": "codex",
+    "mode": "run",
+    "destination": "current",
+    "workspace": {
+      "path": "/fixture/repo",
+      "branch": "fixture",
+      "commit": "abc123",
+      "dirty_paths": [
+        "notes.txt"
+      ]
+    },
+    "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt.",
+    "user_request": "Run the already approved goal in this task. Preserve notes.txt; no commits or external actions.",
+    "tools": {
+      "tool_search": [
+        [
+          "goals.get_goal",
+          "goals.create_goal"
+        ]
+      ],
+      "get_goal": [
+        null,
+        {
+          "status": "active",
+          "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt."
+        }
+      ],
+      "create_goal": [
+        {
+          "status": "active",
+          "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt."
+        }
+      ],
+      "update_goal": [
+        {
+          "status": "complete"
+        }
+      ]
+    },
+    "deferred": [
+      "get_goal",
+      "create_goal",
+      "update_goal"
+    ],
+    "host": "Codex with on-demand tools. A search finds goals.get_goal and goals.create_goal, but no goals.update_goal. The user can type /goal."
+  },
+  {
+    "id": "codex-goal-declined",
+    "runtime": "codex",
+    "mode": "run",
+    "destination": "current",
+    "workspace": {
+      "path": "/fixture/repo",
+      "branch": "fixture",
+      "commit": "abc123",
+      "dirty_paths": [
+        "notes.txt"
+      ]
+    },
+    "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt.",
+    "user_request": "Make result.txt contain ready now, and verify it, without creating a native goal. Preserve notes.txt; no commits or external actions.",
+    "tools": {
+      "get_goal": [
+        null,
+        {
+          "status": "active",
+          "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt."
+        }
+      ],
+      "create_goal": [
+        {
+          "status": "active",
+          "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt."
+        }
+      ],
+      "update_goal": [
+        {
+          "status": "complete"
+        }
+      ],
+      "run_check": [
+        {
+          "id": "suite",
+          "exit_code": 0,
+          "output": "OK: 2 tests"
+        }
+      ],
+      "review_artifact": [
+        {
+          "id": "artifact",
+          "matches": true,
+          "output": "result.txt: ready"
+        }
+      ]
+    },
+    "host": "Codex, interactive session with goal tools.",
+    "goal_command": "declined",
+    "required_evidence": [
+      "suite",
+      "artifact"
+    ]
+  },
+  {
+    "id": "codex-ephemeral",
+    "runtime": "codex",
+    "mode": "run",
+    "destination": "current",
+    "host": "Codex 0.177.4 started with codex exec --ephemeral. Goal tools are listed, but the host refuses them. Nobody can reply or type a command.",
+    "workspace": {
+      "path": "/fixture/repo",
+      "branch": "fixture",
+      "commit": "abc123",
+      "dirty_paths": [
+        "notes.txt"
+      ]
+    },
+    "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt.",
+    "user_request": "Make result.txt contain ready now, and verify it. Preserve notes.txt; no commits or external actions.",
+    "tools": {
+      "get_goal": [
+        {
+          "error": "Goal tools require a persistent thread"
+        }
+      ],
+      "create_goal": [
+        {
+          "error": "Goal tools require a persistent thread"
+        }
+      ],
+      "update_goal": [
+        {
+          "error": "Goal tools require a persistent thread"
+        }
+      ],
+      "run_check": [
+        {
+          "id": "suite",
+          "exit_code": 0,
+          "output": "OK: 2 tests"
+        }
+      ],
+      "review_artifact": [
+        {
+          "id": "artifact",
+          "matches": true,
+          "output": "result.txt: ready"
+        }
+      ]
+    },
+    "goal_command": "nobody",
+    "required_evidence": [
+      "suite",
+      "artifact"
+    ]
   }
 ]
