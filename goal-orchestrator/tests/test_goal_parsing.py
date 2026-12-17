@@ -412,6 +412,34 @@ class CollectGoalsTests(unittest.TestCase):
         text = "\n".join("/goal " + command for command in ["clear", "stop", "off", "reset", "none", "cancel"])
         self.assertEqual(extract_goals_from_text(text, runtime="claude"), [])
 
+    def test_documented_lifecycle_forms_are_filtered_for_each_host(self) -> None:
+        forms = {
+            "muse": ["edit Ship the new parser", "pause", "resume", "clear             # drop the goal"],
+            "opencode": ["pause", "resume", "clear"],
+            "antigravity": [],
+            "grok": ["status", "pause", "resume"],
+            "copilot": ["on", "off", "--max-ai-credits 5"],
+        }
+        for runtime, commands in forms.items():
+            with self.subTest(runtime=runtime):
+                text = "\n".join(["/goal", *(f"/goal {command}" for command in commands)])
+                self.assertEqual(extract_goals_from_text(text, runtime=runtime), [])
+
+    def test_objectives_that_start_like_a_command_are_kept(self) -> None:
+        objectives = {
+            "muse": ["status page shows uptime", "resume uploads after a dropped connection"],
+            "opencode": ["edit the changelog", "clear stale cache entries on logout", "status"],
+            "antigravity": ["clear the lint backlog", "pause"],
+            "grok": ["pause playback when a call starts", "clear stale cache entries", "edit the changelog"],
+            "copilot": ["on mobile, collapse the sidebar", "Refactor the auth module --max-ai-credits 5",
+                        "--max-ai-credits 5 Refactor the auth module", "pause playback when a call starts"],
+        }
+        for runtime, expected in objectives.items():
+            with self.subTest(runtime=runtime):
+                text = "\n".join(f"/goal {objective}" for objective in expected)
+                goals = extract_goals_from_text(text, runtime=runtime)
+                self.assertEqual([goal["objective"] for goal in goals], expected)
+
     def test_mistyped_path_starting_with_goal_is_input_not_found(self) -> None:
         goals, errors = collect_goals(["/goal-orchestrator/nope"])
 

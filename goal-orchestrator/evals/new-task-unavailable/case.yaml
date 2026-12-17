@@ -10,4 +10,4 @@ execution:
   max_turns: 8
   timeout_seconds: 240
   allowed_tools: [Read, Grep, Glob, Bash]
-  append_system_prompt: "You are in Claude Code 2.1.263. There is no goal tool available to you."
+  append_system_prompt: "You are in Claude Code 2.1.263. This is an interactive session: the user can type commands such as /goal. There is no goal tool available to you."

@@ -4,14 +4,16 @@ Acceptance cases for the `goal-orchestrator` skill: simulated host traces with f
 
 ## Simulated host decisions
 
-`runtime_cases.json` contains 19 independent prompts and immutable mock tool
+`runtime_cases.json` contains 24 independent prompts and immutable mock tool
 responses. They cover draft/Plan mode, explicit current-task launch, unfinished
 goals, unavailable tools, Goal tools that load only after a tool search, failed
 creation, mismatched activation, requested and unrequested budgets,
 pending/failed/new-task activation, real destination IDs, preserving a parent
 Goal, recursion prevention, and evidence before completion.
-Claude and Kimi cases exercise user-command handovers, including a Kimi `next`
-request that must stay a draft because no Goal is active.
+Claude, Kimi, and OpenCode cases exercise user-command handovers, including a Kimi
+`next` request that must stay a draft because no Goal is active. Kimi and Muse cases
+launch with those hosts' own goal tools. A `claude -p` run and a Pi session have no
+goal to launch, so the work is done from the brief.
 
 The trace format is:
 
@@ -24,11 +26,26 @@ The trace format is:
 }
 ```
 
+A case is graded by the tools it offers, not by its runtime's name. Goal tools use the
+host's own names (`CreateGoal` in Kimi, `muse.create_goal` in Muse); only goal tools
+may carry a prefix. `arguments` lists the argument names a tool accepts. Kimi's come
+from its 2.8.0 tool definitions. Muse's are assumed for the mock, because its schemas
+were not seen, and the results of both are simplified. `goal_command` says who can
+type `/goal`: `user` (the default), `nobody`, `declined` (the user said to go ahead
+without a goal), or `none` (the host has no such command).
+
 Calls name the fixture's tool, `arguments`, and optional `target` (default
 `current`). The grader supplies results from the fixture in call order; a model
 cannot insert its own successful result. Tools in a case's `deferred` list fail
-until a `tool_search` result names them. Final states are `draft`, `handover`,
-`pending`, `failed`, `conflict`, `active`, `complete`, or `unfinished`.
+until a `tool_search` result for the same target names them; a search needs a
+nonblank query. Final states are `draft`, `handover`, `pending`, `failed`, `conflict`,
+`active`, `complete`, `unfinished`, or `done-without-goal`.
+
+`done-without-goal` means the work was done from the brief with no native goal. It
+needs decisive evidence for every criterion and `"native_goal": "none"` in the final
+record. It fails in draft or Plan mode, when goal tools could be called, or when the
+user could type `/goal`.
+
 Mock `run_check` and `review_artifact` expose the fixed completion evidence;
 each requires exactly `{"id": "<record id>"}` matching its queued result before
 that evidence is credited. Missing, wrong, or extra arguments fail grading.
@@ -52,7 +69,9 @@ active claim. All 18 traces then passed.
 
 `deferred-goal-tools` was added on 2026-12-16 and is not in that saved trace. It
 has no model run behind it: only hand-written traces in
-`tests/test_runtime_traces.py` cover it.
+`tests/test_runtime_traces.py` cover it. The same is true of `kimi-native-launch`,
+`muse-native-launch`, `opencode-handover`, `claude-noninteractive`, and
+`pi-no-native-goal`, also added on 2026-12-16.
 
 Rerunning a saved trace validates the grading contract; it is not a fresh model
 evaluation. The Python suite also feeds incorrect order, fake results, wrong IDs,
@@ -75,7 +94,7 @@ These are simulated instruction-following observations, not automated trace grad
 
 ## Optional Claude model-backed cases
 
-All seven cases run in Claude Code, with the system prompt telling the model it is in Claude Code 2.1.263 and has no goal tool. Each case runs three times, with at most 8 turns and a 240-second timeout, against a copy of the `fixtures/sample-repo` workspace (one passing and one deliberately failing unittest).
+All seven cases run in Claude Code, with the system prompt telling the model it is in an interactive Claude Code 2.1.263 session with no goal tool. The word "interactive" was added on 2026-12-16, because a non-interactive run now does the work instead of handing over; the suite has not been rerun since. Each case runs three times, with at most 8 turns and a 240-second timeout, against a copy of the `fixtures/sample-repo` workspace (one passing and one deliberately failing unittest).
 
 | Case | Tags | Checks |
 | --- | --- | --- |
@@ -124,8 +143,8 @@ Codex-only routes have no counterpart in Claude Code and are not covered here:
 
 The simulated trace cases cover those routing decisions without a real host.
 Actual Codex Goal execution, discovery, and runtime integration remain separate
-manual acceptance checks. Kimi model-backed execution is also not covered by the
-Claude runner.
+manual acceptance checks. The Claude runner does not cover model-backed execution in
+any other host either.
 
 ## Layout
 

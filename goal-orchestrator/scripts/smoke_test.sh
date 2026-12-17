@@ -73,6 +73,14 @@ printf '/goal status\n/goal replace new objective\n/goal next queued objective\n
 OUT="$(python3 "$KIT/scripts/extract_goal.py" "$TMP/kimi-prose.md" --runtime kimi 2>&1)"
 if echo "$OUT" | grep -q "No goals found"; then ok; else bad "Kimi controls extracted as new objectives"; fi
 
+step "5c. Lifecycle syntax is filtered for every other host"
+BAD=""
+for PAIR in "muse:edit new objective" "muse:clear" "opencode:pause" "grok:status" "copilot:off"; do
+    OUT="$(python3 "$KIT/scripts/extract_goal.py" "/goal ${PAIR#*:}" --runtime "${PAIR%%:*}" 2>&1)"
+    echo "$OUT" | grep -q "No goals found" || BAD="$BAD $PAIR;"
+done
+if [ -z "$BAD" ]; then ok; else bad "controls extracted as objectives:$BAD"; fi
+
 step "6. A typo'd filename is an error, not silent goal text"
 OUT="$(python3 "$KIT/scripts/extract_goal.py" no-such-file.md 2>&1)"
 if echo "$OUT" | grep -q "input not found"; then ok; else bad "missing file not reported"; fi

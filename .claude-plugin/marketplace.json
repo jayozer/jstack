@@ -12,9 +12,9 @@
     {
       "name": "goal-orchestrator",
       "source": "./goal-orchestrator",
-      "description": "Turn broad requests into an execution-ready brief and a measurable goal, with explicit launch, selective delegation, and verified completion.",
+      "description": "Turn broad requests into an execution-ready brief and a measurable goal, with explicit launch, selective delegation, and verified completion. Works in Codex, Claude Code, Kimi Code, Muse Code, OpenCode, and other coding agents.",
       "category": "workflow",
-      "keywords": ["codex", "goals", "subagents", "orchestration", "planning"]
+      "keywords": ["codex", "claude-code", "kimi", "muse", "opencode", "antigravity", "grok", "cursor", "copilot", "pi", "goals", "subagents", "orchestration", "planning"]
     },
     {
       "name": "yt-automation-kit",

@@ -280,7 +280,7 @@ The draft and check pickers are `Select` elements. The goal text is drawn as
 
 ```text
 goal-orchestrator/
-  .claude-plugin/plugin.json      # 2.3.0; "types": "./types/index.d.ts"; userConfig.guard
+  .claude-plugin/plugin.json      # 2.4.0; "types": "./types/index.d.ts"; userConfig.guard
   hooks/hooks.json                # { "hooks": {}, "modules": ["./register.tsx"] }
   hooks/register.tsx              # events, band, pane, commands
   hooks/lint.ts                   # block finder and lint; pure, no $
@@ -306,7 +306,6 @@ goal-orchestrator/
 - Committing, pushing, deploying, or changing permissions.
 - Porting the Python helpers beyond the block finder. No `$.process.run`.
 - The `SKILL.md` evidence wording; that landed separately in 2.3.0.
-- Updating `references/claude-code.md` for the goal tool; that is a separate change.
 - `$.model.classify` and `session.append` scanning.
 - Publishing to the claude.ai directory.
 

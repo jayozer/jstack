@@ -33,6 +33,7 @@ REQUIRED_SECTIONS = {
         "Execute and Coordinate Work",
         "Verify, Complete, or Block",
         "Select the runtime",
+        "Pick the launch path",
     ]
 }
 

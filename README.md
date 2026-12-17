@@ -5,8 +5,11 @@ marketplace once, then pick which kits to install — globally or per-repo.
 
 **Supported hosts:** Claude Code and Codex.
 
-Goal Orchestrator also supports Kimi Code as a standalone skill. In any other
-agent it returns the brief and goal text, marked not launched.
+Goal Orchestrator also works as a standalone skill in Kimi Code, Muse Code,
+OpenCode, Google Antigravity, Grok Build and Cursor, GitHub Copilot CLI, Pi, and
+other agents that load skills. It was tested live in Codex and Claude Code; support
+for the rest comes from a capability check or their docs. See
+[hosts and launch paths](goal-orchestrator/README.md#hosts-and-launch-paths).
 
 ## Projects (plugins)
 
@@ -35,7 +38,7 @@ $goal-orchestrator Autonomous: Define and run this goal using the existing archi
 
 The labels are ordinary prompt conventions. Bare invocation defaults to **Guided + draft**; choosing Autonomous alone does not authorize execution. Say "Run the proposed goal now" to launch in the current task, or explicitly request a new task. Switch with "Let's discuss this decision before continuing" or "Those decisions are settled; run autonomously from here." Existing decisions, scope, and active Goals carry forward.
 
-See the [usage walkthrough](goal-orchestrator/GUIDE.md#how-to-use-the-skill-in-codex) for commands, follow-up questions, budgets, route switching, and verification. [Host invocation names](#migrating-from-agent-workflow-kit) differ for Claude Code and Kimi Code; their native launch and lifecycle controls remain host-specific.
+See the [usage walkthrough](goal-orchestrator/GUIDE.md#how-to-use-the-skill-in-codex) for commands, follow-up questions, budgets, route switching, and verification. [Invocation names](goal-orchestrator/README.md#install-and-confirm-discovery) and native launch controls differ by host.
 
 ## Install via the marketplace (recommended)
 
@@ -118,7 +121,9 @@ Project-scope installation, reinstall at that scope and commit the resulting
 | Codex personal or project skill | `$goal-orchestrator` |
 | Claude Code personal/project copy | `/goal-orchestrator` |
 | Claude Code marketplace plugin | `/goal-orchestrator:goal-orchestrator` |
-| Kimi Code standalone skill | `/skill:goal-orchestrator` |
+| Kimi Code or Pi standalone skill | `/skill:goal-orchestrator` |
+| OpenCode standalone skill | `@goal-orchestrator` |
+| Muse Code, Antigravity, Grok Build, Cursor, or Copilot CLI standalone skill | `/goal-orchestrator` |
 
 See the [Goal Orchestrator installation and validation guide](goal-orchestrator/README.md#install-and-confirm-discovery)
 for complete-copy commands and host discovery checks. These are distinct from

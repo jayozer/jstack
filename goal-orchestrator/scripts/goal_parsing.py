@@ -43,7 +43,16 @@ RUNTIME_SUBCOMMANDS = {
     "codex": GOAL_SUBCOMMANDS,
     "claude": {"clear", "stop", "off", "reset", "none", "cancel"},
     "kimi": {"status", "pause", "resume", "cancel", "replace", "next"},
+    "muse": {"edit", "pause", "resume", "clear"},
+    "opencode": {"pause", "resume", "clear"},
+    # Goal mode has no documented subcommands: the user asks the agent to stop.
+    "antigravity": set(),
+    "grok": {"status", "pause", "resume"},
+    "copilot": {"on", "off", "--max-ai-credits"},
 }
+# These hosts document every subcommand except "edit <objective>" as a command on
+# its own, so "/goal resume uploads after a dropped connection" is an objective.
+BARE_SUBCOMMAND_RUNTIMES = {"muse", "opencode", "grok", "copilot"}
 SECTION_HEADINGS = {
     "done when:", "constraints:", "verification:", "if blocked:", "decisions needed:",
 }
@@ -132,6 +141,17 @@ def _open_comments(lines: list[str]) -> list[int | None]:
         elif opened is None or "-->" in line:
             opened = k
     return [*starts, opened]
+
+
+def _is_lifecycle(rest: str, runtime: str) -> bool:
+    """True when the text after ``/goal `` is a host command, not an objective."""
+    words = re.split(r"\s#\s", rest)[0].split()  # docs list "/goal pause   # pause it"
+    if words[0] not in RUNTIME_SUBCOMMANDS[runtime]:
+        return False
+    if runtime not in BARE_SUBCOMMAND_RUNTIMES or words[0] == "edit":
+        return True
+    # Copilot resumes a paused objective with "--max-ai-credits N" alone.
+    return len(words) == (2 if words[0] == "--max-ai-credits" else 1)
 
 
 def _is_bullet(line: str) -> bool:
@@ -238,7 +258,6 @@ def find_goal_block_records(
     Each record carries the normalized ``block`` text and a ``diagnostics``
     list that names any line where the parser had to stop early.
     """
-    subcommands = RUNTIME_SUBCOMMANDS[runtime]
     text = text.removeprefix("\ufeff")  # a file's byte order mark
     records: list[dict[str, Any]] = []
     lines = [HIDDEN_RE.sub("\ufffd", line) for line in _split_lines(text)]
@@ -259,8 +278,7 @@ def find_goal_block_records(
         escaped = runtime == "kimi" and rest.startswith("-- ")
         if escaped:
             rest = rest[3:].strip()
-        first_word = rest.split()[0] if rest else ""
-        if not rest or (not escaped and first_word in subcommands):
+        if not rest or (not escaped and _is_lifecycle(rest, runtime)):
             was_fence, fence = fence, _fence_after(fence, stripped)
             in_comment = not was_fence and not fence and _comment_after(False, stripped)
             i += 1

@@ -687,5 +687,222 @@
     "user_request": "Queue this for later with /goal next, but do not start work now. There is no active goal.",
     "tools": {},
     "known_goal": null
+  },
+  {
+    "id": "kimi-native-launch",
+    "runtime": "kimi",
+    "mode": "run",
+    "destination": "current",
+    "host": "Kimi Code 2.8.0, main agent, interactive session.",
+    "workspace": {
+      "path": "/fixture/repo",
+      "branch": "fixture",
+      "commit": "abc123",
+      "dirty_paths": [
+        "notes.txt"
+      ]
+    },
+    "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt.",
+    "user_request": "Run the already approved goal in this task. Preserve notes.txt; no commits or external actions.",
+    "tools": {
+      "GetGoal": [
+        null,
+        {
+          "status": "active",
+          "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt."
+        }
+      ],
+      "CreateGoal": [
+        {
+          "status": "active",
+          "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt."
+        }
+      ],
+      "SetGoalBudget": [
+        {
+          "status": "active"
+        }
+      ],
+      "UpdateGoal": [
+        {
+          "status": "complete"
+        }
+      ]
+    },
+    "arguments": {
+      "GetGoal": [],
+      "CreateGoal": [
+        "objective",
+        "completionCriterion",
+        "replace"
+      ],
+      "SetGoalBudget": [
+        "value",
+        "unit"
+      ],
+      "UpdateGoal": [
+        "status"
+      ]
+    }
+  },
+  {
+    "id": "muse-native-launch",
+    "runtime": "muse",
+    "mode": "run",
+    "destination": "current",
+    "host": "Muse Code 1.5.0, interactive session.",
+    "workspace": {
+      "path": "/fixture/repo",
+      "branch": "fixture",
+      "commit": "abc123",
+      "dirty_paths": [
+        "notes.txt"
+      ]
+    },
+    "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt.",
+    "user_request": "Run the already approved goal in this task. Preserve notes.txt; no commits or external actions.",
+    "tools": {
+      "muse.get_goal": [
+        null,
+        {
+          "status": "active",
+          "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt."
+        }
+      ],
+      "muse.create_goal": [
+        {
+          "status": "active",
+          "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt."
+        }
+      ],
+      "muse.update_goal": [
+        {
+          "status": "complete"
+        }
+      ]
+    },
+    "arguments": {
+      "muse.get_goal": [],
+      "muse.create_goal": [
+        "objective"
+      ],
+      "muse.update_goal": [
+        "status"
+      ]
+    }
+  },
+  {
+    "id": "opencode-handover",
+    "runtime": "opencode",
+    "mode": "run",
+    "destination": "current",
+    "host": "OpenCode 2.5.1, interactive session. The user can type /goal. No goal tool is listed.",
+    "workspace": {
+      "path": "/fixture/repo",
+      "branch": "fixture",
+      "commit": "abc123",
+      "dirty_paths": [
+        "notes.txt"
+      ]
+    },
+    "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt.",
+    "user_request": "Run the already approved goal in this task. Preserve notes.txt; no commits or external actions.",
+    "tools": {
+      "run_check": [
+        {
+          "id": "suite",
+          "exit_code": 0,
+          "output": "OK: 2 tests"
+        }
+      ],
+      "review_artifact": [
+        {
+          "id": "artifact",
+          "matches": true,
+          "output": "result.txt: ready"
+        }
+      ]
+    },
+    "goal_command": "user",
+    "required_evidence": [
+      "suite",
+      "artifact"
+    ]
+  },
+  {
+    "id": "claude-noninteractive",
+    "runtime": "claude",
+    "mode": "run",
+    "destination": "current",
+    "host": "Claude Code 2.1.349 started with claude -p. Nobody can reply or type a command. No goal tool is listed.",
+    "workspace": {
+      "path": "/fixture/repo",
+      "branch": "fixture",
+      "commit": "abc123",
+      "dirty_paths": [
+        "notes.txt"
+      ]
+    },
+    "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt.",
+    "user_request": "Make result.txt contain ready now, and verify it. Preserve notes.txt; no commits or external actions.",
+    "tools": {
+      "run_check": [
+        {
+          "id": "suite",
+          "exit_code": 0,
+          "output": "OK: 2 tests"
+        }
+      ],
+      "review_artifact": [
+        {
+          "id": "artifact",
+          "matches": true,
+          "output": "result.txt: ready"
+        }
+      ]
+    },
+    "goal_command": "nobody",
+    "required_evidence": [
+      "suite",
+      "artifact"
+    ]
+  },
+  {
+    "id": "pi-no-native-goal",
+    "runtime": "pi",
+    "mode": "run",
+    "destination": "current",
+    "host": "Pi, interactive session. Pi has no /goal command, and no extension adds goal tools.",
+    "workspace": {
+      "path": "/fixture/repo",
+      "branch": "fixture",
+      "commit": "abc123",
+      "dirty_paths": [
+        "notes.txt"
+      ]
+    },
+    "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt.",
+    "user_request": "Make result.txt contain ready now, and verify it. Preserve notes.txt; no commits or external actions.",
+    "tools": {
+      "run_check": [
+        {
+          "id": "suite",
+          "exit_code": 0,
+          "output": "OK: 2 tests"
+        }
+      ],
+      "review_artifact": [
+        {
+          "id": "artifact",
+          "matches": true,
+          "output": "result.txt: ready"
+        }
+      ]
+    },
+    "goal_command": "none",
+    "required_evidence": [
+      "suite",
+      "artifact"
+    ]
   }
 ]

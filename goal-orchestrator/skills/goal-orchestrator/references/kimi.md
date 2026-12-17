@@ -1,14 +1,33 @@
 # Kimi Code runtime
 
-Read this only in Kimi Code, including when Kimi K3 is selected. Kimi Chat and a Kimi model in another app do not imply Kimi Code controls. Last checked: 2026-09-10 against the official pages below. Live model launches and host discovery are separate acceptance checks.
+Read this only in Kimi Code, including when Kimi K3 is selected. Kimi Chat and a Kimi model in another app do not imply Kimi Code controls. Goal tools last checked: 2026-12-16 in the tool definitions of the installed Kimi Code 2.8.0; the tools were seen in a live session, but a full launch was not tested. Everything else last checked: 2026-09-10 against the official pages below.
 
-## Launch preflight
+## Launch with the goal tools
 
-Check the app identity, permission/Plan mode, current goal state, and actual tools. Do not invent Codex Goal tools. The documented interface is the user's `/goal` command. Without a callable launch/status interface, return the complete command as a handover with state "not launched: user command required". Request `/goal status` only if current state is unknown; preserve an unfinished goal and obtain direction before replacement.
+Kimi Code gives its main agent goal tools, so use launch path 1:
 
-When execution is already authorized, prepare that handover without another generic approval request. If an exposed tool can launch goals, read its current schema, preserve prior work, and inspect the matching objective after creation before reporting active state. A requested new Codex task requires another host; return a copy-ready prompt instead of pretending to create it.
+| Tool | Arguments | Use |
+| --- | --- | --- |
+| `GetGoal` | none | Inspect state before creating, and read it back after |
+| `CreateGoal` | `objective`, optional `completionCriterion`, `replace` | Create the goal |
+| `SetGoalBudget` | `value`, `unit` (`turns`, `tokens`, `milliseconds`, `seconds`, `minutes`, `hours`) | Only for a limit the user clearly stated |
+| `UpdateGoal` | `status`: `active`, `complete`, or `blocked` | Change state |
 
-## User controls
+1. Call `GetGoal`. `CreateGoal` fails if a goal exists, so preserve an unfinished one and report the conflict. Pass `replace: true` only when the user explicitly wants to abandon the current goal.
+2. Call `CreateGoal` with the whole approved body, without the `/goal ` prefix, as `objective` (at most 4,000 characters).
+3. Call `GetGoal` again. Report the goal active only if the objective, and any budget the user asked for, match.
+
+`UpdateGoal` statuses:
+
+- `complete`: only when every criterion has evidence.
+- `blocked`: only after the same blocker repeats for at least 3 consecutive goal turns, or at once when the objective is impossible, unsafe, or contradictory.
+- `active`: resumes a paused or blocked goal, when the user asks.
+
+Subagents are refused these tools. A subagent with run authority works from its brief (path 3) and leaves goal state to the main agent.
+
+## Fallback: the user's command
+
+If the tools aren't listed, return the complete command as a handover with state "not launched: user command required". Request `/goal status` only if current state is unknown. A requested new Codex task requires another host; return a copy-ready prompt instead of pretending to create it.
 
 | Command | Effect |
 | --- | --- |
@@ -21,13 +40,13 @@ When execution is already authorized, prepare that handover without another gene
 | `/goal next <objective>` | Queue work; starts immediately if no goal is active |
 | `/goal next manage` | Manage queued goals in the TUI |
 
-The lowercase first word selects a lifecycle command. Use `/goal -- <objective>` when that word belongs to the objective. The parser's `--runtime kimi` excludes `status`, `replace`, and `next` forms from goal extraction; it is not a queue editor. Only creation works in prompt mode; management commands are TUI controls. Prompt-mode exits distinguish completion (`0`), blocking (`3`), and pausing (`6`). See [Kimi slash commands](https://www.kimi.com/code/docs/en/kimi-code-cli/reference/slash-commands.html).
+The lowercase first word selects a lifecycle command. Use `/goal -- <objective>` when that word belongs to the objective. The parser's `--runtime kimi` excludes these forms from goal extraction; it is not a queue editor. Only creation works in prompt mode; management commands are TUI controls. Prompt-mode exits distinguish completion (`0`), blocking (`3`), and pausing (`6`). See [Kimi slash commands](https://www.kimi.com/code/docs/en/kimi-code-cli/reference/slash-commands.html).
 
 For an explicitly requested headless handover, put the exact creation block in `goal.md` and provide `kimi -p "$(cat ./goal.md)"`. Do not inline goal text containing backticks in a double-quoted shell command. Running a CLI is additional model execution; printing this instruction is not activation evidence.
 
 ## Stops, evidence, and queues
 
-Objectives have a 4,000-character limit. Put stop conditions in the objective; do not invent a `/goal` stop-limit flag or apply Codex's three-turn blocked rule. Interruption, session restoration, and runtime errors can pause work. A blocked or paused result is unfinished work, even if a local test passed.
+Apply a limit with `SetGoalBudget` when the user stated one, or put it in the objective for a user command; do not invent a `/goal` stop-limit flag. Interruption, session restoration, and runtime errors can pause work. A blocked, paused, or over-budget result is unfinished work, even if a local test passed.
 
 Queued objectives are hidden from the working agent until the current goal completes. Paused, canceled, or blocked goals do not advance the queue. Never use `next` merely to store a draft: without an active goal it runs immediately. Keep permissions unchanged. See [Kimi Goals](https://www.kimi.com/code/docs/en/kimi-code-cli/guides/goals.html).
 

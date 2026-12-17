@@ -1,6 +1,6 @@
 # Codex runtime
 
-Read this reference only in Codex. Last checked: 2026-09-10 against the Goal and desktop task tool schemas exposed by the host, plus the official links below. On-demand Goal tools only: checked 2026-12-16 against Codex 0.177.4, openai/codex [PR 65757](https://github.com/openai/codex/pull/65757), and [PR 65829](https://github.com/openai/codex/pull/65829). Tool names here are native capabilities to discover; do not emulate missing ones with shell commands.
+Read this reference only in Codex. Last checked: 2026-09-10 against the Goal and desktop task tool schemas exposed by the host, plus the official links below. On-demand Goal tools and the saved-session rule only: checked 2026-12-16 against Codex 0.177.4, openai/codex [PR 65757](https://github.com/openai/codex/pull/65757), and [PR 65829](https://github.com/openai/codex/pull/65829). Tool names here are native capabilities to discover; do not emulate missing ones with shell commands.
 
 Invoke the skill with `$goal-orchestrator`. Personal discovery uses `~/.agents/skills`; project discovery uses `.agents/skills`. The existing `$CODEX_HOME/skills` install path can be retained when supported by the installed host. Check discovery in the Skills UI or `/skills`.
 
@@ -13,12 +13,14 @@ After execution is explicitly authorized, resolve where it should run:
 
 Codex may load Goal tools on demand. In any task (current, parent, or destination), if `get_goal`, `create_goal`, and `update_goal` aren't listed, search for them with the host's tool search; names may appear as `goals.get_goal`. Treat them as missing only after that search finds nothing.
 
+Goal tools also need a saved session: in `codex exec --ephemeral` they fail with "Goal tools require a persistent thread". Nobody can type `/goal` there either, so with run authority do the work from the brief (launch path 3), and say that running again without `--ephemeral` allows a native Goal. Don't start that second run yourself.
+
 For a current-task launch:
 
-1. Confirm that `get_goal`, `create_goal`, and `update_goal` are available in the current task. If a required capability is still missing, return the exact `/goal` text as a handover with state "not launched: unavailable tools". Do not create a goal whose prior state or activation you cannot inspect. Otherwise inspect native Goal state with `get_goal`.
+1. Confirm that `get_goal`, `create_goal`, and `update_goal` are available in the current task. If a required capability is still missing, return the exact `/goal` text as a handover with state "not launched: unavailable tools", or use launch path 3 when nobody can type it. Do not create a goal whose prior state or activation you cannot inspect. Otherwise inspect native Goal state with `get_goal`.
 2. Preserve any unfinished Goal. Do not silently replace, clear, edit, pause, or resume it; report the conflict and request direction.
 3. Confirm the current workspace, dirty-tree boundaries, verification commands, and required approval points.
-4. Create the native Goal with `create_goal`, passing the Goal body without the `/goal` prefix as the objective. Pass `token_budget` only when explicitly requested. Then call `get_goal` and report whether the Goal is active. Confirm the stored objective and any requested budget match the request; an active but different goal is a conflict, not activation evidence. If `create_goal` is unavailable in this runtime, do not claim a launch; return the exact `/goal` text for the user to run.
+4. Create the native Goal with `create_goal`, passing the Goal body without the `/goal` prefix as the objective. Pass `token_budget` only when explicitly requested. Then call `get_goal` and report whether the Goal is active. Confirm the stored objective and any requested budget match the request; an active but different goal is a conflict, not activation evidence.
 
 For an explicitly requested new-task launch:
 

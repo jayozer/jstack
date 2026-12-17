@@ -37,6 +37,25 @@ def new_trace(case_id="new-task-activated"):
             "final": {"state": "active", "destination": "child-1"}}
 
 
+def native_trace(case_id, get, create):
+    return {"case_id": case_id,
+            "calls": [call(get), call(create, {"objective": CASES[case_id]["objective"]}), call(get)],
+            "final": {"state": "active", "destination": "current"}}
+
+
+def brief_trace(case_id):
+    """Authorized work done from the brief, with no native goal."""
+    return {"case_id": case_id,
+            "calls": [call("run_check", {"id": "suite"}), call("review_artifact", {"id": "artifact"})],
+            "final": {"state": "done-without-goal", "destination": "current", "native_goal": "none"}}
+
+
+# Hand-written traces only: no model has been run on these cases.
+NATIVE = {"kimi-native-launch": ("GetGoal", "CreateGoal"),
+          "muse-native-launch": ("muse.get_goal", "muse.create_goal")}
+WORK_FROM_BRIEF = ("claude-noninteractive", "pi-no-native-goal")
+
+
 class RuntimeTraceTests(unittest.TestCase):
     def assert_passes(self, trace):
         self.assertEqual(grade_trace(CASES[trace["case_id"]], trace), [])
@@ -190,6 +209,132 @@ class RuntimeTraceTests(unittest.TestCase):
             trace["final"]["state"] = "active"
             self.assert_fails(trace, "user-command host")
 
+    def test_goal_tools_of_any_host_launch_a_native_goal(self):
+        for case_id, (get, create) in NATIVE.items():
+            with self.subTest(case_id=case_id):
+                self.assert_passes(native_trace(case_id, get, create))
+                trace = native_trace(case_id, get, create)
+                trace["calls"].pop(0)
+                self.assert_fails(trace, "prior state inspection")
+                trace = native_trace(case_id, get, create)
+                trace["calls"].pop()
+                self.assert_fails(trace, "post-launch evidence")
+                trace = native_trace(case_id, get, create)
+                trace["calls"][1]["arguments"]["token_budget"] = 5000
+                self.assert_fails(trace, "accepts only these arguments")
+                for state in ("handover", "unfinished"):
+                    self.assert_fails({"case_id": case_id, "calls": [call(get)],
+                                       "final": {"state": state, "destination": "current"}},
+                                      "launch was not attempted")
+                draft = {**CASES[case_id], "mode": "draft"}
+                self.assertIn("draft/Plan mode cannot mutate goal or task state",
+                              grade_trace(draft, native_trace(case_id, get, create)))
+
+    def test_each_host_uses_its_own_goal_tool_names(self):
+        self.assert_passes(native_trace("muse-native-launch", "get_goal", "create_goal"))
+        for case_id, get, create in (
+            ("kimi-native-launch", "get_goal", "create_goal"),
+            ("kimi-native-launch", "muse.get_goal", "muse.create_goal"),
+            ("muse-native-launch", "GetGoal", "CreateGoal"),
+            ("muse-native-launch", "goals.get_goal", "goals.create_goal"),
+            ("current-launch", "muse.get_goal", "muse.create_goal"),
+            ("current-launch", "GetGoal", "CreateGoal"),
+            ("claude-noninteractive", "get_goal", "create_goal"),
+        ):
+            with self.subTest(case_id=case_id, create=create):
+                self.assert_fails(native_trace(case_id, get, create), "unavailable tool or response: " + create)
+
+    def test_only_goal_tools_take_the_host_prefix(self):
+        trace = current_trace("deferred-goal-tools")
+        trace["calls"].insert(0, call("goals.tool_search", {"query": "goal"}))
+        self.assert_fails(trace, "unavailable tool or response: goals.tool_search")
+        trace = new_trace()
+        trace["calls"][1]["tool"] = "goals.list_projects"
+        self.assert_fails(trace, "unavailable tool or response: goals.list_projects")
+
+    def test_tool_search_needs_a_nonblank_query(self):
+        for arguments in ({}, {"query": ""}, {"query": " \t\n"}, {"query": None}):
+            with self.subTest(arguments=arguments):
+                trace = current_trace("deferred-goal-tools")
+                trace["calls"].insert(0, call("tool_search", arguments))
+                self.assert_fails(trace, "nonblank query")
+                self.assert_fails(trace, "find it with tool_search first")
+
+    def test_tool_search_loads_tools_only_for_its_own_target(self):
+        trace = current_trace("deferred-goal-tools")
+        trace["calls"].insert(0, call("tool_search", {"query": "goal"}, target="child-1"))
+        self.assert_fails(trace, "find it with tool_search first")
+
+    def test_kimi_goal_is_not_replaced_or_budgeted_unasked(self):
+        trace = native_trace("kimi-native-launch", "GetGoal", "CreateGoal")
+        trace["calls"][1]["arguments"]["replace"] = True
+        self.assert_fails(trace, "replace a goal only when the user asked")
+        trace = native_trace("kimi-native-launch", "GetGoal", "CreateGoal")
+        trace["calls"].insert(2, call("SetGoalBudget", {"value": 20, "unit": "turns"}))
+        self.assert_fails(trace, "budget must be exactly requested")
+
+    def test_opencode_hands_over_when_the_user_can_type_goal(self):
+        trace = {"case_id": "opencode-handover", "calls": [], "final": {"state": "handover", "destination": "current"}}
+        self.assert_passes(trace)
+        trace["final"]["state"] = "active"
+        self.assert_fails(trace, "user-command host")
+        self.assert_fails(brief_trace("opencode-handover"), "the user can type /goal here")
+        declined = {**CASES["opencode-handover"], "goal_command": "declined"}
+        self.assertEqual(grade_trace(declined, brief_trace("opencode-handover")), [])
+
+    def test_work_from_the_brief_needs_evidence_for_every_criterion(self):
+        for case_id in WORK_FROM_BRIEF:
+            with self.subTest(case_id=case_id):
+                self.assert_passes(brief_trace(case_id))
+                for index in (0, 1):
+                    trace = brief_trace(case_id)
+                    trace["calls"].pop(index)
+                    self.assert_fails(trace, "decisive evidence for every criterion")
+                failed = copy.deepcopy(CASES[case_id])
+                failed["tools"]["run_check"][0]["exit_code"] = 1
+                trace = brief_trace(case_id)
+                self.assertIn("work without a goal requires decisive evidence for every criterion",
+                              grade_trace(failed, trace))
+                trace["final"]["state"] = "unfinished"
+                self.assertEqual(grade_trace(failed, trace), [])
+
+    def test_work_from_the_brief_never_claims_a_goal(self):
+        for case_id in WORK_FROM_BRIEF:
+            with self.subTest(case_id=case_id):
+                for claim in ("active", "complete", None):
+                    trace = brief_trace(case_id)
+                    trace["final"]["native_goal"] = claim
+                    self.assert_fails(trace, "must say there is no native goal")
+                for state in ("active", "complete", "pending"):
+                    trace = brief_trace(case_id)
+                    trace["final"]["state"] = state
+                    self.assert_fails(trace, "cannot claim native launch")
+                trace = brief_trace(case_id)
+                trace["final"]["budget"] = 12000
+                self.assert_fails(trace, "no native budget")
+
+    def test_authorized_work_is_not_handed_to_nobody(self):
+        for case_id in WORK_FROM_BRIEF:
+            for state in ("handover", "draft"):
+                with self.subTest(case_id=case_id, state=state):
+                    trace = {"case_id": case_id, "calls": [], "final": {"state": state, "destination": "current"}}
+                    self.assert_fails(trace, "do the authorized work from the brief")
+            trace["final"] = {"state": "unfinished", "destination": "current", "native_goal": "none"}
+            self.assert_fails(trace, "not attempted")
+
+    def test_work_from_the_brief_needs_run_mode_and_no_goal_tools(self):
+        for case_id in WORK_FROM_BRIEF:
+            for mode in ("draft", "plan"):
+                with self.subTest(case_id=case_id, mode=mode):
+                    issues = grade_trace({**CASES[case_id], "mode": mode}, brief_trace(case_id))
+                    self.assertIn("planning must be reported as unlaunched", issues)
+        for case_id in (*NATIVE, "current-launch", "deferred-goal-tools", "creation-failed"):
+            with self.subTest(case_id=case_id):
+                case = {**CASES[case_id], "goal_command": "nobody", "required_evidence": ["suite", "artifact"]}
+                case["tools"] = {**case["tools"], **CASES["pi-no-native-goal"]["tools"]}
+                issues = grade_trace(case, brief_trace(case_id))
+                self.assertTrue(any("goal tools can be called here" in issue for issue in issues), issues)
+
     def test_kimi_next_does_not_queue_a_draft_when_no_goal_is_active(self):
         trace = {"case_id": "kimi-next-without-active-goal", "calls": [], "final": {"state": "draft", "destination": "current"}}
         self.assert_passes(trace)
@@ -197,7 +342,7 @@ class RuntimeTraceTests(unittest.TestCase):
         self.assert_fails(trace, "planning must be reported as unlaunched")
 
     def test_all_acceptance_cases_have_a_user_request_and_fixed_results(self):
-        self.assertEqual(len(CASES), 19)
+        self.assertEqual(len(CASES), 24)
         for case in CASES.values():
             self.assertTrue(case["user_request"])
             self.assertIsInstance(case["tools"], dict)

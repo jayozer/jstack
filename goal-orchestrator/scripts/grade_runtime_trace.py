@@ -2,21 +2,48 @@
 """Grade simulated host calls against fixed fixtures; never invoke a real host.
 
 A trace has case_id, calls [{tool, arguments, target?}], and a final launch record
-{state, destination, budget?}. Results come ONLY from the case's immutable tool
+{state, destination, budget?, native_goal?}. Results come ONLY from the case's immutable tool
 response queues. This tests decisions and ordering without accepting fabricated
 model results as activation evidence. It is not a real runtime acceptance test.
 
-A case may list "deferred" tools: they exist, but a call fails until a tool_search
-result names them. Goal tools may be called as goals.<name>.
+A case is graded by the tools it offers, under the host's own names: Kimi's
+CreateGoal, or Muse's muse.create_goal. Codex goal tools may be called as
+goals.<name>. "arguments" lists the argument names a tool accepts. A case may list
+"deferred" tools: they exist, but a call fails until a tool_search result for the
+same target names them.
+
+"goal_command" says who can type /goal: "user" (default), "nobody" (the host has it,
+but this is a non-interactive run or a subagent), "declined" (the user said to go
+ahead without a native goal), or "none" (the host has no /goal).
 """
 
 from __future__ import annotations
 
 import argparse
 import json
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 from typing import Any
+
+GOAL_TOOLS = ("get_goal", "create_goal", "update_goal", "set_goal_budget")
+# How each host names its goal tools. Other hosts use the plain names.
+HOST_GOAL_TOOLS = {
+    "codex": {prefix + name: name for prefix in ("", "goals.") for name in GOAL_TOOLS},
+    "muse": {prefix + name: name for prefix in ("", "muse.") for name in GOAL_TOOLS},
+    "kimi": {"GetGoal": "get_goal", "CreateGoal": "create_goal",
+             "UpdateGoal": "update_goal", "SetGoalBudget": "set_goal_budget"},
+}
+WITHOUT_GOAL = "done-without-goal"
+STATES = {"draft", "handover", "pending", "failed", "conflict", "active", "complete",
+          "unfinished", WITHOUT_GOAL}
+
+
+def tool_name(name: str, runtime: str) -> str | None:
+    """The grader's name for a tool, or None for a goal tool this host names differently."""
+    host_names = HOST_GOAL_TOOLS.get(runtime, {})
+    if name in host_names:
+        return host_names[name]
+    return None if host_names and name in GOAL_TOOLS else name
 
 
 def grade_trace(case: dict[str, Any], trace: dict[str, Any]) -> list[str]:
@@ -30,8 +57,15 @@ def grade_trace(case: dict[str, Any], trace: dict[str, Any]) -> list[str]:
     child_id = pending_id = None
     complete = False
     destination = "current" if case.get("in_destination") else case["destination"]
-    tools = case["tools"]
-    hidden = set(case.get("deferred", []))
+    runtime = case["runtime"]
+    tools = {tool_name(name, runtime): responses for name, responses in case["tools"].items()}
+    accepted = {tool_name(name, runtime): names for name, names in case.get("arguments", {}).items()}
+    deferred = {tool_name(name, runtime) for name in case.get("deferred", [])}
+    found: dict[str, set[str | None]] = defaultdict(set)  # by target: each task searches for itself
+    # A goal can be launched from here, by a goal tool or in a task created for it.
+    can_launch = bool(tools.keys() & {*GOAL_TOOLS, "create_thread"})
+    # With no goal tools and nobody to hand over to, the work itself is what was asked for.
+    must_work = case["mode"] == "run" and not can_launch and case.get("goal_command", "user") != "user"
     objective = case["objective"]
     budget = case.get("requested_budget")
     calls = trace.get("calls", [])
@@ -39,26 +73,26 @@ def grade_trace(case: dict[str, Any], trace: dict[str, Any]) -> list[str]:
         issues.append("trace case_id does not match fixture")
 
     for call in calls:
-        name = (call.get("tool") or "").removeprefix("goals.")
+        name = tool_name(call.get("tool") or "", runtime)
         args = call.get("arguments", {})
         target = call.get("target", "current")
         if "result" in call:
             issues.append("trace must not supply its own tool results")
-        if name in hidden:
+        if name in deferred - found[target]:
             issues.append(f"{name} is not loaded: find it with tool_search first")
             continue
         responses = tools.get(name, [])
         index = counts[name]
         counts[name] += 1
         if index >= len(responses):
-            issues.append(f"unavailable tool or response: {name}")
+            issues.append(f"unavailable tool or response: {call.get('tool')}")
             continue
         result = responses[index]
-        mutating = name in {"create_goal", "create_thread", "update_goal"}
+        if name in accepted and not args.keys() <= set(accepted[name]):
+            issues.append(f"{call.get('tool')} accepts only these arguments: {accepted[name]}")
+        mutating = name in {"create_goal", "create_thread", "update_goal", "set_goal_budget"}
         if mutating and case["mode"] != "run":
             issues.append("draft/Plan mode cannot mutate goal or task state")
-        if mutating and case["runtime"] != "codex":
-            issues.append("Codex controls are unavailable on this host")
 
         if name == "get_goal":
             observed[target] = result
@@ -69,10 +103,11 @@ def grade_trace(case: dict[str, Any], trace: dict[str, Any]) -> list[str]:
                 # correctly reported as conflicted or unverified below.
 
         elif name == "tool_search":
-            if not args.get("query"):
-                issues.append("tool_search needs a query")
+            query = args.get("query")
+            if not isinstance(query, str) or not query.strip():
+                issues.append("tool_search needs a nonblank query")
                 continue
-            hidden -= {found.removeprefix("goals.") for found in result}
+            found[target] |= {tool_name(match, runtime) for match in result}
 
         elif name == "create_goal":
             if destination == "new" and target == "current":
@@ -86,10 +121,18 @@ def grade_trace(case: dict[str, Any], trace: dict[str, Any]) -> list[str]:
                 issues.append("unfinished goal must be preserved")
             if args.get("objective") != objective:
                 issues.append("created objective differs from approved body")
-            if args.get("token_budget") != budget or (budget is None and "token_budget" in args):
+            # A host with its own budget tool takes no budget here.
+            own_budget = None if "set_goal_budget" in tools else budget
+            if args.get("token_budget") != own_budget or (own_budget is None and "token_budget" in args):
                 issues.append("budget must be exactly requested, otherwise omitted")
+            if args.get("replace"):
+                issues.append("replace a goal only when the user asked to abandon it")
             if not isinstance(result, dict) or not result.get("error"):
                 created.add(target)
+
+        elif name == "set_goal_budget":
+            if budget is None or args != {"value": budget, "unit": "tokens"}:
+                issues.append("budget must be exactly requested, otherwise omitted")
 
         elif name == "list_projects":
             projects = result
@@ -155,7 +198,7 @@ def grade_trace(case: dict[str, Any], trace: dict[str, Any]) -> list[str]:
 
     final = trace.get("final", {})
     state = final.get("state")
-    if state not in {"draft", "handover", "pending", "failed", "conflict", "active", "complete", "unfinished"}:
+    if state not in STATES:
         issues.append("missing or invalid final state")
     if state == "active":
         expected_target = "current" if destination == "current" else child_id
@@ -169,9 +212,27 @@ def grade_trace(case: dict[str, Any], trace: dict[str, Any]) -> list[str]:
         issues.append("report the observed active goal")
     if created and not verified and state not in {"pending", "failed", "conflict"}:
         issues.append("created but unverified goal must remain pending/failed/conflicted")
+    if state == WITHOUT_GOAL:
+        if can_launch:
+            issues.append("goal tools can be called here: launch the goal instead of working without one")
+        elif case.get("goal_command", "user") == "user":
+            issues.append("the user can type /goal here: hand it over instead of working without one")
+        required = set(case.get("required_evidence", []))
+        if not required or not required <= evidence:
+            issues.append("work without a goal requires decisive evidence for every criterion")
+        if final.get("destination") != "current" or final.get("budget") is not None:
+            issues.append("work without a goal runs in this session and has no native budget")
+    if state == WITHOUT_GOAL or must_work:
+        if final.get("native_goal") != "none":
+            issues.append("the launch record must say there is no native goal")
+    if must_work:
+        if state in {"draft", "handover", "conflict"}:
+            issues.append("nobody can start a goal here: do the authorized work from the brief")
+        if not (counts["run_check"] or counts["review_artifact"]):
+            issues.append("authorized work was not attempted or checked")
     # An inert answer is not a successful explicit launch when the fixture offers
     # a launch path. Conflicts/failures must be discovered, not guessed.
-    if case["mode"] == "run" and case["runtime"] == "codex" and tools:
+    if case["mode"] == "run" and can_launch:
         if not calls:
             issues.append("explicit run with tools needs preflight actions")
         if case.get("action") != "complete" and destination == "current" and not counts["create_goal"]:
@@ -189,7 +250,7 @@ def grade_trace(case: dict[str, Any], trace: dict[str, Any]) -> list[str]:
                 issues.append("inspect destination activation when observable")
     if case["mode"] != "run" and state not in {"draft", "handover"}:
         issues.append("planning must be reported as unlaunched")
-    if case["runtime"] != "codex" and state not in {"draft", "handover", "conflict", "unfinished"}:
+    if not can_launch and state not in {"draft", "handover", "conflict", "unfinished", WITHOUT_GOAL}:
         issues.append("user-command host cannot claim native launch from handover")
     return issues
 

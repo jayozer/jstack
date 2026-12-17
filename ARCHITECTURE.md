@@ -71,7 +71,7 @@ Each plugin (kit) follows this structure:
 
 **Goal block:** Four sections — Done when, Constraints, Verification, If blocked — drafted by default and launched only when the user explicitly asks.
 
-**Execution:** The shared skill selects the current host and loads only its bundled [Codex](goal-orchestrator/skills/goal-orchestrator/references/codex.md), [Claude Code](goal-orchestrator/skills/goal-orchestrator/references/claude-code.md), or [Kimi Code](goal-orchestrator/skills/goal-orchestrator/references/kimi.md) reference. Codex can use native Goal tools after checking availability and existing state. Claude and Kimi user-command launches are handed over unless a verified callable interface exists. A matching post-launch state is required to claim activation. Sandbox and approval policy stay unchanged.
+**Execution:** The shared skill selects the current host and loads only its bundled [reference](goal-orchestrator/skills/goal-orchestrator/SKILL.md#select-the-runtime). For an explicit run, the agent's capabilities pick the [launch path](goal-orchestrator/skills/goal-orchestrator/SKILL.md#pick-the-launch-path): create the goal with callable goal tools, hand over `/goal` text only the user can type, or, with no native goal, do the authorized work from the brief. A matching post-launch state is required to claim activation. Sandbox and approval policy stay unchanged.
 
 **Helper scripts and examples:** `extract_goal.py`, `benchmark_goals.py`, `generate_brief.py`, and `goal_parsing.py`, plus the example templates, live at the plugin level, not inside the skill directory.
 
@@ -482,9 +482,9 @@ Plugins can be installed at three scopes:
 - Enables incremental workflows and iteration
 
 ### 5. Platform Adaptation
-- Goal Orchestrator keeps one shared planning skill and bundled references for Codex, Claude Code, and Kimi Code.
+- Goal Orchestrator keeps one shared planning skill and bundled references for Codex, Claude Code, Kimi Code, Muse Code, OpenCode, and other agents.
 - Each reference defines invocation, capability checks, launch/status/stop controls, delegation, and recovery for that host.
-- Capability absence produces an explicit handover or unsupported result. Codex's blocked-turn rule, Claude's transcript evaluator, and Kimi's queued goals stay in their respective references.
+- Without callable goal tools, the agent hands over the goal text or, when no one can start a goal, works from the brief and says so. Codex's blocked-turn rule, Claude's transcript evaluator, and Kimi's queued goals stay in their respective references.
 
 ## Dependencies
 
