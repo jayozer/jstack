@@ -158,8 +158,6 @@ goal-orchestrator/          # the plugin
   hooks/                    # the Claude Code mod: goal panel and guard
   scripts/  examples/       # optional helpers and templates
   evals/    tests/          # checks
-
-reviews/                    # past reviews of Goal Orchestrator
 ```
 
 ## Validate before publishing
