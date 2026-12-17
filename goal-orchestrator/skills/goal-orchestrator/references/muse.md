@@ -1,6 +1,6 @@
 # Muse Code runtime
 
-Read this only in Muse Code. Last checked: 2026-12-16 against Muse Code 1.5.0 and the official pages linked below. The goal tools were seen listed in a live session; their arguments and a full launch were not tested.
+Read this only in Muse Code. Last checked: 2026-12-16 against Muse Code 1.5.0 and the official pages linked below. In a live `muse exec` run, the agent inspected, created, read back, and completed a goal for a one-line fix. Longer goals, limits, and the blocked state were not tested.
 
 ## Launch
 
@@ -8,11 +8,11 @@ Muse Code lists `get_goal`, `create_goal`, and `update_goal`, shown as `muse.get
 
 1. Read each tool's current schema before calling it. Don't assume Codex's or Kimi's argument names.
 2. Inspect state with `get_goal`. Preserve an unfinished goal and report the conflict.
-3. Create the goal from the approved body, without the `/goal ` prefix. Pass a limit only if the schema has one and the user asked for it.
+3. Create the goal from the whole approved body, without the `/goal ` prefix. Pass a limit only if the schema has one and the user asked for it.
 4. Read it back with `get_goal`. Report it active only if the objective matches.
 5. Mark it complete with `update_goal` only when every criterion has evidence. For a blocked state, follow the schema's own rule.
 
-If the tools aren't available, hand over the `/goal` text. In a `muse exec` run nobody can type it, so work from the brief (path 3).
+If the tools aren't available, hand over the `/goal` text (path 2). If nobody can type it, as in `muse exec` or a subagent, work from the brief (path 3).
 
 ## User controls
 

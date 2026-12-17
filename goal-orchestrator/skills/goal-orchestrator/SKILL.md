@@ -108,10 +108,12 @@ The current task is the default destination. A new task requires an explicit req
 
 ### Pick the launch path
 
-In explicit run mode, use the first path that fits. If goal tools aren't listed and the host has a tool search, search for them first. Tools the host refuses for this session, such as in a subagent or an unsaved session, count as missing.
+In explicit run mode, first check for a refusal: if the user says to go ahead without a native goal, use path 3 on any host, even where you could create one. Still read the current goal state if you can, and preserve and report an unfinished goal.
 
-1. **You can call goal tools.** Inspect the current state; if a goal is unfinished, preserve it and report the conflict. Otherwise create the goal from the approved body, without the `/goal ` prefix. Read it back, then do the work under it. Report it active only after the read-back matches. If creation fails or the read-back differs, report that state; do not switch paths to hide it.
-2. **Only the user can start a goal, by typing `/goal`.** Hand over the exact text and stop. Use path 3 instead when nobody can type it (a non-interactive run such as `claude -p` or `opencode run`, or you are a subagent), or when the user says to go ahead without a native goal.
+Otherwise use the first path that fits. If goal tools aren't listed and the host has a tool search, search for them first. Tools the host refuses for this session, such as in a subagent or an unsaved session, count as missing.
+
+1. **You can call goal tools that read, create, and complete a goal.** Having only some of them isn't enough. Inspect the current state; if a goal is unfinished, preserve it and report the conflict. Otherwise create the goal from the whole approved body, with its criteria and verification, without the `/goal ` prefix. Read it back, then do the work under it. Report it active only after the read-back matches. If creation fails or the read-back differs, report that state; do not switch paths to hide it.
+2. **Only the user can start a goal, by typing `/goal`.** Hand over the exact text and stop. Use path 3 instead when nobody can type it (a non-interactive run such as `claude -p` or `opencode run`, or you are a subagent).
 3. **There is no native goal.** Do the authorized work in this session from the brief. Say once, up front and in the launch record, that there is no native goal, so nothing continues the work after this session stops. Track the criteria with the host's to-do tool if it has one, and verify every one as in section 7. Never say a goal was created, is active, or was completed: report the result of the work.
 
 No path adds permissions or authority. After launch, handover, or starting path 3, report a launch record with the goal text and:

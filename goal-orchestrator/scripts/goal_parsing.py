@@ -76,6 +76,8 @@ PRUNED_DIRS = {
 BULLET_RE = re.compile(r"^(?:[-*+] |[0-9]+\. )")
 
 
+# A Command record: one flat JSON object. "<!--" inside its strings is data.
+RECORD_RE = re.compile(r'command:\s*\{(?:[^"{}<]|"(?:[^"\\]|\\.)*")*\}', re.IGNORECASE)
 LINE_RE = re.compile(r"[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+")
 FENCE_RE = re.compile(r"(`{3,}(?!.*`)|~{3,})(.*)")
 # An HTML comment opener, or the inline code that may show one.
@@ -133,7 +135,7 @@ def _open_comments(lines: list[str]) -> list[int | None]:
     opened: int | None = None
     for k, line in enumerate(lines):
         starts.append(opened)
-        if opened is None and _is_command(line.strip()):
+        if opened is None and _is_record(line.strip()):
             continue
         is_open = _comment_after(opened is not None, line)
         if not is_open or k >= last_close:
@@ -143,15 +145,24 @@ def _open_comments(lines: list[str]) -> list[int | None]:
     return [*starts, opened]
 
 
-def _is_lifecycle(rest: str, runtime: str) -> bool:
-    """True when the text after ``/goal `` is a host command, not an objective."""
-    words = re.split(r"\s#\s", rest)[0].split()  # docs list "/goal pause   # pause it"
+def _is_lifecycle(rest: str, runtime: str, lines: list[str], after: int) -> bool:
+    """True when ``rest``, the text after ``/goal ``, is a host command, not an objective.
+
+    ``after`` is the index of the next line.
+    """
+    words = re.split(r"(?:^|\s)#\s", rest)[0].split()  # docs list "/goal pause   # pause it"
+    is_bare_host = runtime in BARE_SUBCOMMAND_RUNTIMES
+    if not words:  # "/goal   # show the goal"
+        return is_bare_host
     if words[0] not in RUNTIME_SUBCOMMANDS[runtime]:
         return False
-    if runtime not in BARE_SUBCOMMAND_RUNTIMES or words[0] == "edit":
+    if not is_bare_host or words[0] == "edit":
         return True
     # Copilot resumes a paused objective with "--max-ai-credits N" alone.
-    return len(words) == (2 if words[0] == "--max-ai-credits" else 1)
+    if len(words) != (2 if words[0] == "--max-ai-credits" else 1):
+        return False
+    # "/goal resume" may be the first line of a wrapped objective.
+    return rest.split() != words or _wrapped_objective_end(lines, after) in {None, after}
 
 
 def _is_bullet(line: str) -> bool:
@@ -170,6 +181,11 @@ def _ends_block(line: str) -> bool:
 def _is_command(line: str) -> bool:
     """True for a bullet verification_checks.parse_checks reads as a Command record."""
     return _is_bullet(line) and _strip_bullet(line).strip().lower().startswith("command:")
+
+
+def _is_record(line: str) -> bool:
+    """True for a Command bullet that holds a whole JSON object and nothing else."""
+    return _is_bullet(line) and bool(RECORD_RE.fullmatch(_strip_bullet(line).strip()))
 
 
 def _misplaced_command(lines: list[str]) -> int | None:
@@ -245,6 +261,18 @@ def _next_nonempty_index(lines: list[str], start: int) -> int | None:
     return None
 
 
+def _wrapped_objective_end(lines: list[str], start: int) -> int | None:
+    """Index just past the prose at ``start`` that a section heading follows, or None.
+
+    A wrapped objective counts only then, allowing a blank line before the heading.
+    """
+    end = start
+    while end < len(lines) and _is_plain_prose(lines[end].strip()):
+        end += 1
+    heading = _next_nonempty_index(lines, end)
+    return end if heading is not None and lines[heading].strip().lower() in SECTION_HEADINGS else None
+
+
 def _line_ref(number: int, source: str | None) -> str:
     """Describe a 1-based line number, naming the file when one is known."""
     return f"line {number}" if source is None else f"line {number} of {source}"
@@ -278,7 +306,7 @@ def find_goal_block_records(
         escaped = runtime == "kimi" and rest.startswith("-- ")
         if escaped:
             rest = rest[3:].strip()
-        if not rest or (not escaped and _is_lifecycle(rest, runtime)):
+        if not rest or (not escaped and _is_lifecycle(rest, runtime, lines, i + 1)):
             was_fence, fence = fence, _fence_after(fence, stripped)
             in_comment = not was_fence and not fence and _comment_after(False, stripped)
             i += 1
@@ -373,17 +401,13 @@ def find_goal_block_records(
                 continue
 
             if current_section is None and len(block) == 1 and _is_plain_prose(line):
-                # A wrapped objective is absorbed only when a section heading
-                # follows, allowing a blank before it. Otherwise diagnose it
-                # rather than guess whether the prose belongs to the goal.
-                j = i
-                while j < len(lines) and _is_plain_prose(lines[j].strip()):
-                    j += 1
-                heading_index = _next_nonempty_index(lines, j)
-                if heading_index is not None and lines[heading_index].strip().lower() in SECTION_HEADINGS:
-                    block[0] = " ".join([block[0], *(lines[k].strip() for k in range(i, j))])
-                    end_index = j - 1
-                    i = heading_index
+                # Without a section heading after it, diagnose the prose rather
+                # than guess whether it belongs to the goal.
+                wrapped_end = _wrapped_objective_end(lines, i)
+                if wrapped_end is not None:
+                    block[0] = " ".join([block[0], *(line.strip() for line in lines[i:wrapped_end])])
+                    end_index = wrapped_end - 1
+                    i = wrapped_end
                     continue
                 diagnostics.append(
                     f"Possible wrapped objective at {_line_ref(i + 1, source)}: '{line}'"
@@ -412,8 +436,7 @@ def find_goal_block_records(
         # unless a later line closes it: the fence itself may have been misread.
         opened = next((at for at in comment_at[start_index : end_index + 2] if at is not None), None)
         for k in body if fence is None else ():
-            # "<!--" inside a Command record is data.
-            if in_comment or not _is_command(lines[k].strip()):
+            if in_comment or not _is_record(lines[k].strip()):
                 in_comment = _comment_after(in_comment, lines[k])
             if in_comment and opened is None:
                 opened = k

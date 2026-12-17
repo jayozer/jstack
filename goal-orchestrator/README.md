@@ -28,22 +28,22 @@ The skill works across coding, research, documentation, design, and other bounde
 In draft mode nothing is launched on any host. When you ask for a run, the skill picks a path by what the agent can do:
 
 1. **The agent has goal tools:** it checks for an unfinished goal, creates yours, reads it back, and works under it.
-2. **Only you can type `/goal`:** it hands you the exact text and stops. If nobody can type it (`claude -p`, `opencode run`, a subagent), or you say to go ahead without a goal, it uses path 3.
-3. **There is no native goal:** it does the authorized work in the session from the brief, checks every criterion, and says that nothing continues the work after the session stops.
+2. **Only you can type `/goal`:** it hands you the exact text and stops. If nobody can type it (`claude -p`, `opencode run`, a subagent), it uses path 3.
+3. **There is no native goal:** it does the authorized work in the session from the brief, checks every criterion, and says that nothing continues the work after the session stops. It also uses this path on any host when you say to go ahead without a goal.
 
 | Host | Usual path | Evidence |
 | --- | --- | --- |
-| Codex | 1 | Tested live (0.177.4) |
-| Claude Code | 2; 3 in `claude -p` | Tested live (2.1.349) |
-| Kimi Code | 1 | Goal tools seen in 2.8.0; no full launch run |
-| Muse Code | 1 | Goal tools seen in 1.5.0; no full launch run |
-| OpenCode | 2; 3 in `opencode run` | No goal tool seen in 2.5.1; `/goal` from its release notes |
+| Codex | 1 | Draft and goal launch tested (0.177.4) |
+| Claude Code | 2; 3 in `claude -p` | Draft and path 3 tested (2.1.349) |
+| Kimi Code | 1 | Goal launch tested (2.8.0) |
+| Muse Code | 1 | Goal launch tested (1.5.0) |
+| OpenCode | 2; 3 in `opencode run` | Draft and path 3 tested (2.5.1); `/goal` from its release notes |
 | Google Antigravity, Grok Build, GitHub Copilot CLI | 2 | From the docs, not tested |
 | Cursor | Depends on what the session offers | From the docs, not tested |
 | Pi | 3 | From the docs, not tested |
 | Any other agent | Depends on what the session offers | Not tested |
 
-The live tests came before the launch paths were written down in 2.4.0; no model has been run on that wording yet.
+The live tests ran on 2026-12-16 without a person at the keyboard (`codex exec`, `claude -p`, `kimi -p`, `muse exec`, `opencode run`), each on one small bug fix. Typing a handed-over `/goal` and long-running goals were not tested.
 
 ## Choose the Smallest Workflow
 
@@ -184,7 +184,7 @@ skill directory so its `references/` and UI metadata travel with it.
 | Kimi personal | `~/.agents/skills/goal-orchestrator` or `~/.kimi-code/skills/goal-orchestrator` | New session, `/skill:goal-orchestrator` |
 | Kimi project | `.agents/skills/goal-orchestrator` or `.kimi-code/skills/goal-orchestrator` | Same, from the target repo |
 | Muse Code | `~/.agents/skills/goal-orchestrator`, or `.agents/skills/goal-orchestrator` in a trusted repo | `muse skills list`; `/goal-orchestrator` |
-| OpenCode | `~/.agents/skills/goal-orchestrator` or `.agents/skills/goal-orchestrator` | `@goal-orchestrator` |
+| OpenCode | `~/.agents/skills/goal-orchestrator` or `.agents/skills/goal-orchestrator` | `@goal-orchestrator`; in `opencode run`, write "Use the goal-orchestrator skill" |
 | Antigravity | `~/.agents/skills/goal-orchestrator` or `.agents/skills/goal-orchestrator` | `/goal-orchestrator` |
 | Grok Build and Cursor | `~/.agents/skills/goal-orchestrator` (the one folder both read) | `/goal-orchestrator` |
 | Copilot CLI | `~/.agents/skills/goal-orchestrator` or `.agents/skills/goal-orchestrator` | `/skills list`; `/goal-orchestrator` |

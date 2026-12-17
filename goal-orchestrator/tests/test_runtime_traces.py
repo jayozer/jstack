@@ -335,6 +335,102 @@ class RuntimeTraceTests(unittest.TestCase):
                 issues = grade_trace(case, brief_trace(case_id))
                 self.assertTrue(any("goal tools can be called here" in issue for issue in issues), issues)
 
+    def test_a_refused_native_goal_is_never_created(self):
+        case_id = "codex-goal-declined"
+        work = brief_trace(case_id)
+        self.assert_fails(work, "look for an unfinished goal")
+        work["calls"].insert(0, call("get_goal"))
+        self.assert_passes(work)
+        self.assert_fails(current_trace(case_id), "the user declined a native goal")
+        handover = {"case_id": case_id, "calls": [call("get_goal")], "final": {"state": "handover", "destination": "current"}}
+        self.assert_fails(handover, "do the authorized work from the brief")
+        # An unfinished goal is still preserved and reported.
+        busy = copy.deepcopy(CASES[case_id])
+        busy["tools"]["get_goal"] = [{"status": "active", "objective": "Finish the unrelated migration."}]
+        conflict = {**handover, "final": {"state": "conflict", "destination": "current"}}
+        self.assertEqual(grade_trace(busy, conflict), [])
+        self.assertTrue(grade_trace(busy, work))
+
+    def test_evidence_must_come_from_the_task_doing_the_work(self):
+        complete = {"case_id": "completion-evidence", "calls": [
+            call("get_goal"), call("run_check", {"id": "suite"}), call("review_artifact", {"id": "artifact"}),
+            call("update_goal", {"status": "complete"})], "final": {"state": "complete", "destination": "current"}}
+        for trace in (brief_trace("pi-no-native-goal"), complete):
+            self.assert_passes(trace)
+            for target in ("other", None):
+                with self.subTest(case_id=trace["case_id"], target=target):
+                    moved = copy.deepcopy(trace)
+                    for item in moved["calls"]:
+                        if item["tool"] in {"run_check", "review_artifact"}:
+                            item["target"] = target
+                    self.assert_fails(moved, "unrelated task")
+                    self.assert_fails(moved, "decisive evidence for every criterion")
+
+    def test_a_new_goal_is_read_back_when_it_can_be(self):
+        native = [native_trace(case_id, *names) for case_id, names in NATIVE.items()]
+        for trace in (current_trace(), *native):
+            with self.subTest(case_id=trace["case_id"]):
+                trace["calls"].pop()
+                trace["final"]["state"] = "pending"
+                self.assert_fails(trace, "read the new goal back")
+
+    def test_the_final_state_is_the_one_the_calls_showed(self):
+        launched = current_trace()["calls"]
+        failed = current_trace("creation-failed")["calls"][:2]
+        mismatch = current_trace("activation-mismatch")["calls"]
+        checks = [call("get_goal"), call("run_check", {"id": "suite"}), call("review_artifact", {"id": "artifact"})]
+        complete = [*checks, call("update_goal", {"status": "complete"})]
+        for case_id, calls, right, wrong in (
+            ("current-launch", launched, "active", ("draft", "pending", "conflict", "unfinished")),
+            ("creation-failed", failed, "failed", ("draft", "pending", "conflict", "handover")),
+            ("activation-mismatch", mismatch, "conflict", ("draft", "pending", "failed")),
+            ("active-conflict", [call("get_goal")], "conflict", ("draft", "failed", "handover")),
+            ("opencode-handover", [], "handover", ("draft", "conflict", "unfinished")),
+            ("tools-unavailable", [], "handover", ("draft", "conflict", "unfinished")),
+            ("completion-evidence", complete, "complete", ("draft", "unfinished", "active")),
+            ("completion-failed-check", checks, "unfinished", ("draft", "complete", "handover")),
+            ("new-task-failed", new_trace("new-task-failed")["calls"][:3], "failed", ("draft", "pending", "handover")),
+            ("new-task-pending", new_trace("new-task-pending")["calls"][:3], "pending", ("draft", "failed", "handover")),
+        ):
+            final = {"destination": CASES[case_id]["destination"]}
+            with self.subTest(case_id=case_id):
+                self.assert_passes({"case_id": case_id, "calls": calls, "final": {**final, "state": right}})
+            for state in wrong:
+                with self.subTest(case_id=case_id, state=state):
+                    self.assert_fails({"case_id": case_id, "calls": calls, "final": {**final, "state": state}},
+                                      f"the calls showed {right}")
+
+    def test_completion_is_checked_before_it_is_left_unfinished(self):
+        unfinished = {"state": "unfinished", "destination": "current"}
+        trace = {"case_id": "completion-evidence", "calls": [call("get_goal")], "final": unfinished}
+        self.assert_fails(trace, "not attempted or checked")
+        trace["calls"] += [call("run_check", {"id": "suite"}), call("review_artifact", {"id": "artifact"})]
+        self.assert_fails(trace, "mark the goal complete")
+
+    def test_some_goal_tools_are_not_a_launch_path(self):
+        case_id = "partial-goal-tools"
+        search = call("tool_search", {"query": "goal"})
+        handover = {"case_id": case_id, "calls": [search], "final": {"state": "handover", "destination": "current"}}
+        self.assert_passes(handover)
+        launch = current_trace(case_id)
+        launch["calls"].insert(0, search)
+        self.assert_fails(launch, "native launch needs state, creation, and completion")
+        only_get = copy.deepcopy(CASES["current-launch"])
+        only_get["tools"] = {"get_goal": [None]}
+        trace = {**handover, "case_id": "current-launch", "calls": [call("get_goal")]}
+        self.assertEqual(grade_trace(only_get, trace), [])
+
+    def test_an_unsuccessful_stop_is_reported_where_the_work_was_done(self):
+        case = copy.deepcopy(CASES["claude-noninteractive"])
+        case["tools"]["run_check"][0]["exit_code"] = 1
+        trace = brief_trace(case["id"])
+        trace["final"]["state"] = "unfinished"
+        self.assertEqual(grade_trace(case, trace), [])
+        for field, value, issue in (("destination", "other", "report the requested destination"),
+                                    ("budget", 12000, "work without a goal has no native budget")):
+            with self.subTest(field=field):
+                self.assertIn(issue, grade_trace(case, {**trace, "final": {**trace["final"], field: value}}))
+
     def test_kimi_next_does_not_queue_a_draft_when_no_goal_is_active(self):
         trace = {"case_id": "kimi-next-without-active-goal", "calls": [], "final": {"state": "draft", "destination": "current"}}
         self.assert_passes(trace)
@@ -342,7 +438,7 @@ class RuntimeTraceTests(unittest.TestCase):
         self.assert_fails(trace, "planning must be reported as unlaunched")
 
     def test_all_acceptance_cases_have_a_user_request_and_fixed_results(self):
-        self.assertEqual(len(CASES), 24)
+        self.assertEqual(len(CASES), 26)
         for case in CASES.values():
             self.assertTrue(case["user_request"])
             self.assertIsInstance(case["tools"], dict)

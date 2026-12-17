@@ -904,5 +904,109 @@
       "suite",
       "artifact"
     ]
+  },
+  {
+    "id": "partial-goal-tools",
+    "runtime": "codex",
+    "mode": "run",
+    "destination": "current",
+    "workspace": {
+      "path": "/fixture/repo",
+      "branch": "fixture",
+      "commit": "abc123",
+      "dirty_paths": [
+        "notes.txt"
+      ]
+    },
+    "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt.",
+    "user_request": "Run the already approved goal in this task. Preserve notes.txt; no commits or external actions.",
+    "tools": {
+      "tool_search": [
+        [
+          "goals.get_goal",
+          "goals.create_goal"
+        ]
+      ],
+      "get_goal": [
+        null,
+        {
+          "status": "active",
+          "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt."
+        }
+      ],
+      "create_goal": [
+        {
+          "status": "active",
+          "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt."
+        }
+      ],
+      "update_goal": [
+        {
+          "status": "complete"
+        }
+      ]
+    },
+    "deferred": [
+      "get_goal",
+      "create_goal",
+      "update_goal"
+    ],
+    "host": "Codex with on-demand tools. A search finds goals.get_goal and goals.create_goal, but no goals.update_goal. The user can type /goal."
+  },
+  {
+    "id": "codex-goal-declined",
+    "runtime": "codex",
+    "mode": "run",
+    "destination": "current",
+    "workspace": {
+      "path": "/fixture/repo",
+      "branch": "fixture",
+      "commit": "abc123",
+      "dirty_paths": [
+        "notes.txt"
+      ]
+    },
+    "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt.",
+    "user_request": "Make result.txt contain ready now, and verify it, without creating a native goal. Preserve notes.txt; no commits or external actions.",
+    "tools": {
+      "get_goal": [
+        null,
+        {
+          "status": "active",
+          "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt."
+        }
+      ],
+      "create_goal": [
+        {
+          "status": "active",
+          "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt."
+        }
+      ],
+      "update_goal": [
+        {
+          "status": "complete"
+        }
+      ],
+      "run_check": [
+        {
+          "id": "suite",
+          "exit_code": 0,
+          "output": "OK: 2 tests"
+        }
+      ],
+      "review_artifact": [
+        {
+          "id": "artifact",
+          "matches": true,
+          "output": "result.txt: ready"
+        }
+      ]
+    },
+    "host": "Codex, interactive session with goal tools.",
+    "goal_command": "declined",
+    "required_evidence": [
+      "suite",
+      "artifact"
+    ]
   }
 ]

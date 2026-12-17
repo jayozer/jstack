@@ -85,7 +85,7 @@ Only while the skill is active. Read from prompts whose origin is the person
   - *Taking a run order back* also returns to draft: a sentence that is only "stop",
     "wait", "pause", "cancel it", or similar, "wait for my go-ahead", "do not
     proceed", "do not create a goal", "never mind". "Stop the dev server" is not one.
-    `/goal clear` returns to draft too.
+    `/goal clear` returns to draft too, and forgets an order the skill has not read yet.
   - Anything else leaves the mode as it was. Typographic quotes count as plain ones,
     and a fenced code block is never an order.
 - The band labels the result **(inferred)** until a phrase states it.

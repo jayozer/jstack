@@ -17,10 +17,10 @@ Goal tools also need a saved session: in `codex exec --ephemeral` they fail with
 
 For a current-task launch:
 
-1. Confirm that `get_goal`, `create_goal`, and `update_goal` are available in the current task. If a required capability is still missing, return the exact `/goal` text as a handover with state "not launched: unavailable tools", or use launch path 3 when nobody can type it. Do not create a goal whose prior state or activation you cannot inspect. Otherwise inspect native Goal state with `get_goal`.
+1. Confirm that `get_goal`, `create_goal`, and `update_goal` are available in the current task. If a required capability is still missing, return the exact `/goal` text as a handover with state "not launched: unavailable tools", or use launch path 3 when nobody can type it or the user declined a native Goal. Do not create a goal whose prior state or activation you cannot inspect. Otherwise inspect native Goal state with `get_goal`.
 2. Preserve any unfinished Goal. Do not silently replace, clear, edit, pause, or resume it; report the conflict and request direction.
 3. Confirm the current workspace, dirty-tree boundaries, verification commands, and required approval points.
-4. Create the native Goal with `create_goal`, passing the Goal body without the `/goal` prefix as the objective. Pass `token_budget` only when explicitly requested. Then call `get_goal` and report whether the Goal is active. Confirm the stored objective and any requested budget match the request; an active but different goal is a conflict, not activation evidence.
+4. Create the native Goal with `create_goal`, passing the whole Goal body (outcome, criteria, constraints, verification, and blocked rule) without the `/goal` prefix as the objective. Pass `token_budget` only when explicitly requested. Then call `get_goal` and report whether the Goal is active. Confirm the stored objective and any requested budget match the request; an active but different goal is a conflict, not activation evidence.
 
 For an explicitly requested new-task launch:
 

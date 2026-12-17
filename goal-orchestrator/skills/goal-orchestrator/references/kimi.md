@@ -1,6 +1,6 @@
 # Kimi Code runtime
 
-Read this only in Kimi Code, including when Kimi K3 is selected. Kimi Chat and a Kimi model in another app do not imply Kimi Code controls. Goal tools last checked: 2026-12-16 in the tool definitions of the installed Kimi Code 2.8.0; the tools were seen in a live session, but a full launch was not tested. Everything else last checked: 2026-09-10 against the official pages below.
+Read this only in Kimi Code, including when Kimi K3 is selected. Kimi Chat and a Kimi model in another app do not imply Kimi Code controls. Goal tools last checked: 2026-12-16 in the tool definitions of the installed Kimi Code 2.8.0; in a live `kimi -p` run, the agent inspected, created, read back, and completed a goal for a one-line fix. Budgets, `replace`, and the blocked state were not tested. Everything else last checked: 2026-09-10 against the official pages below.
 
 ## Launch with the goal tools
 
@@ -27,7 +27,7 @@ Subagents are refused these tools. A subagent with run authority works from its 
 
 ## Fallback: the user's command
 
-If the tools aren't listed, return the complete command as a handover with state "not launched: user command required". Request `/goal status` only if current state is unknown. A requested new Codex task requires another host; return a copy-ready prompt instead of pretending to create it.
+If the tools aren't listed and the user can type, return the complete command as a handover with state "not launched: user command required". In a `kimi -p` run nobody can type it, so work from the brief (path 3). Request `/goal status` only if current state is unknown. A requested new Codex task requires another host; return a copy-ready prompt instead of pretending to create it.
 
 | Command | Effect |
 | --- | --- |

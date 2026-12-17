@@ -17,10 +17,13 @@ not change.
 
 ## Run the launch paths in real hosts
 
-2.4.0 picks a launch path by what the agent can do. The wording and the new trace
-cases have hand-written traces only. Still to do, with authorized model runs:
+2.4.0 picks a launch path by what the agent can do. On 2026-12-16 each path 1 and
+path 3 host in the README table fixed one small bug in a non-interactive run. The new
+trace cases have hand-written traces only. Still to do, with authorized model runs:
 
-- a full goal launch in Kimi Code and Muse Code, noting Muse's argument names;
-- `claude -p` and `opencode run` working from the brief without claiming a goal;
-- the handover in OpenCode;
+- the handover in an interactive Claude Code or OpenCode session, with the user
+  submitting `/goal`, and the mod's panel and guard in a real terminal;
+- budgets, an unfinished goal, and the blocked state in Kimi Code and Muse Code,
+  noting Muse's argument names;
+- any agent in `references/other-agents.md`;
 - the paid eval's launch cases, whose prompts now say the session is interactive.

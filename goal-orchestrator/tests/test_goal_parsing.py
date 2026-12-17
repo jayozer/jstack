@@ -414,7 +414,8 @@ class CollectGoalsTests(unittest.TestCase):
 
     def test_documented_lifecycle_forms_are_filtered_for_each_host(self) -> None:
         forms = {
-            "muse": ["edit Ship the new parser", "pause", "resume", "clear             # drop the goal"],
+            "muse": ["edit Ship the new parser", "pause", "resume", "clear             # drop the goal",
+                     "                  # show the current goal"],
             "opencode": ["pause", "resume", "clear"],
             "antigravity": [],
             "grok": ["status", "pause", "resume"],
@@ -439,6 +440,21 @@ class CollectGoalsTests(unittest.TestCase):
                 text = "\n".join(f"/goal {objective}" for objective in expected)
                 goals = extract_goals_from_text(text, runtime=runtime)
                 self.assertEqual([goal["objective"] for goal in goals], expected)
+
+    def test_a_wrapped_objective_may_start_with_a_command_word(self) -> None:
+        sections = "\nDone when:\n- It works.\n\nVerification:\n- Manual: Review it.\n"
+        for runtime, first, rest in (
+            ("muse", "resume", "uploads on reconnection."), ("opencode", "clear", "stale cache entries\non logout."),
+            ("grok", "pause", "playback when a call starts."), ("copilot", "on", "mobile, collapse the sidebar."),
+        ):
+            with self.subTest(runtime=runtime):
+                for gap in ("\n", "\n\n"):
+                    goals = extract_goals_from_text(f"/goal {first}\n{rest}{gap}{sections}", runtime=runtime)
+                    self.assertEqual([g["objective"] for g in goals], [f"{first} {rest}".replace("\n", " ")])
+                    self.assertEqual(goals[0]["diagnostics"], [])
+                # Still a command: alone, with a note, above prose, or above a section.
+                for text in ("", f"   # then\n{rest}\n{sections}", f"\n{rest}\n", f"\n\n{rest}\n{sections}", sections):
+                    self.assertEqual(extract_goals_from_text(f"/goal {first}{text}", runtime=runtime), [], text)
 
     def test_mistyped_path_starting_with_goal_is_input_not_found(self) -> None:
         goals, errors = collect_goals(["/goal-orchestrator/nope"])

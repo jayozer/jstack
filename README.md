@@ -122,7 +122,7 @@ Project-scope installation, reinstall at that scope and commit the resulting
 | Claude Code personal/project copy | `/goal-orchestrator` |
 | Claude Code marketplace plugin | `/goal-orchestrator:goal-orchestrator` |
 | Kimi Code or Pi standalone skill | `/skill:goal-orchestrator` |
-| OpenCode standalone skill | `@goal-orchestrator` |
+| OpenCode standalone skill | `@goal-orchestrator`; in `opencode run`, write "Use the goal-orchestrator skill" |
 | Muse Code, Antigravity, Grok Build, Cursor, or Copilot CLI standalone skill | `/goal-orchestrator` |
 
 See the [Goal Orchestrator installation and validation guide](goal-orchestrator/README.md#install-and-confirm-discovery)

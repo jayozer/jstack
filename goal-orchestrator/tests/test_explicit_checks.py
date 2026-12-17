@@ -66,7 +66,7 @@ class ExplicitExecutionTests(unittest.TestCase):
             "goal after an HTML comment", "comment opener inside a record",
             "goal after inline code that shows a comment opener", "goal after an empty comment",
             "goal that mentions comments", "byte order mark before a goal",
-            "fenced goal about an unclosed comment",
+            "fenced goal about an unclosed comment", "comment opener inside a record, then an arrow",
         }
         self.assertLess(runs, EDGE_CASES.keys())
         for name, goal in EDGE_CASES.items():

@@ -345,6 +345,24 @@ export const EDGE_FIXTURES: GoalFixture[] = [
     diagnostics: [["HTML comment opened at line 5 may hide part of this goal, so no check runs; close it on its own line or remove it: '<!-- archived'"]],
   },
   {
+    source: "archived goal after a Command bullet that is not a record",
+    text: "- ```sh\n  npm test\n  ```\n\n- Command: npm test <!-- archived\n```text\n/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n```\n-->\n",
+    counts: [148],
+    diagnostics: [["HTML comment opened at line 5 may hide part of this goal, so no check runs; close it on its own line or remove it: '- Command: npm test <!-- archived'"]],
+  },
+  {
+    source: "archived goal after a record and a comment opener",
+    text: "- ```sh\n  npm test\n  ```\n\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"} <!-- archived\n```text\n/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n```\n-->\n",
+    counts: [148],
+    diagnostics: [["HTML comment opened at line 5 may hide part of this goal, so no check runs; close it on its own line or remove it: '- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"} <!-- archived'"]],
+  },
+  {
+    source: "comment opener inside a record, then an arrow",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"no <!-- left\"}\n\nThe arrow --> is text.\n",
+    counts: [154],
+    diagnostics: [[]],
+  },
+  {
     source: "archived goal after a code fence in a quote",
     text: "> ```sh\n> npm test\n\n<!-- archived\n/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n\n-->\n",
     counts: [],

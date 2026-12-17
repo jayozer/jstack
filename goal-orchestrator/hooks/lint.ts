@@ -57,6 +57,12 @@ const stripBullet = (line: string) => line.replace(BULLET_RE, '')
 /** A bullet that lintCheck reads as a Command record. */
 const isCommand = (line: string) => isBullet(line) && stripBullet(line).trim().toLowerCase().startsWith('command:')
 
+/** A Command record: one flat JSON object. `<!--` inside its strings is data. */
+const RECORD_RE = /^command:\s*\{(?:[^"{}<]|"(?:[^"\\]|\\.)*")*\}$/is
+
+/** A Command bullet that holds a whole JSON object and nothing else. */
+const isRecord = (line: string) => isBullet(line) && RECORD_RE.test(stripBullet(line).trim())
+
 const isHeading = (line: string) => SECTION_HEADINGS.has(line.toLowerCase())
 
 /** `/goal` or `/goal ...`, not a path such as `/goals/x`. */
@@ -145,7 +151,7 @@ function openComments(lines: string[]): Array<number | null> {
   let opened: number | null = null
   lines.forEach((line, at) => {
     starts.push(opened)
-    if (opened === null && isCommand(line.trim())) return
+    if (opened === null && isRecord(line.trim())) return
     const isOpen = commentAfter(opened !== null, line)
     if (!isOpen || at >= lastClose) opened = null
     else if (opened === null || line.includes('-->')) opened = at
@@ -358,7 +364,7 @@ export function findGoalBlocks(text: string): GoalBlock[] {
     let opened = commentAt.slice(start, end + 2).find(at => at !== null) ?? null
     for (const [at, line] of fence === null ? body.entries() : []) {
       // `<!--` inside a Command record is data.
-      if (isInComment || !isCommand(line.trim())) isInComment = commentAfter(isInComment, line)
+      if (isInComment || !isRecord(line.trim())) isInComment = commentAfter(isInComment, line)
       if (isInComment) opened ??= start + at
     }
     const misplaced = misplacedCommand(body)

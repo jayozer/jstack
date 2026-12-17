@@ -228,6 +228,8 @@ export const register: Register = (on, options) => {
   const guard = String(options.guard ?? 'warn')
   // The person's latest words, for the prompt that invokes the skill. Lost on
   // a reload, which only matters if the skill runs before the next prompt.
+  // Forgotten when the person clears the goal or the session: an order they gave
+  // before that must not authorize a later run.
   let lastWords: string | undefined
 
   on('session.start', async ($, e, next) => {
@@ -239,6 +241,7 @@ export const register: Register = (on, options) => {
   })
 
   on('session.end', async ($, e, next) => {
+    lastWords = undefined
     if (e.reason === 'clear') await reset($)
     return next(e)
   })
@@ -297,6 +300,7 @@ export const register: Register = (on, options) => {
 
     if (isOrchestratorSkill(e.command) && isPerson(e.origin)) lastWords = e.args
     if (e.command !== 'goal' || !isPerson(e.origin)) return next(e)
+    if (goalCommandKind(e.args) === 'clear') lastWords = undefined
 
     const result = await next(e)
     if ((await read($, status)).isActive) {

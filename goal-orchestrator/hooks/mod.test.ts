@@ -372,6 +372,30 @@ describe('guard', () => {
     expect(w.tools).toEqual([])
   })
 
+  test('/goal clear also ends an order the skill has not read yet', { options: { guard: 'deny' } }, async ($, on) => {
+    const w = world(on)
+    const expand = () => $.skill.prompt({ skill: 'goal-orchestrator:goal-orchestrator', text: 'SKILL.md body' })
+    const propose = () => $.tool.call({ tool: 'SetGoal', condition: 'all auth tests pass', ask_user: false })
+    for (const isActive of [false, true]) {
+      if (isActive) await expand()
+      await say($, 'Run it now.')
+      await runCommand($, 'goal', 'clear')
+      await expand()
+      expect((await propose()).deny).toContain('Skill selection alone does not authorize')
+    }
+    expect(w.tools).toEqual([])
+  })
+
+  test('/clear also ends an order the skill has not read yet', { options: { guard: 'deny' } }, async ($, on) => {
+    const w = world(on)
+    await say($, 'Run it now.')
+    await $.session.end({ reason: 'clear', sessionId: 'session-1' } as never)
+    await $.skill.prompt({ skill: 'goal-orchestrator:goal-orchestrator', text: 'SKILL.md body' })
+    const denied = await $.tool.call({ tool: 'SetGoal', condition: 'all auth tests pass', ask_user: false })
+    expect(denied.deny).toContain('Skill selection alone does not authorize')
+    expect(w.tools).toEqual([])
+  })
+
   test('commit and push warn in any mode but run', async ($, on) => {
     const w = world(on)
     await invoke($, 'Autonomous: define and run this goal.')

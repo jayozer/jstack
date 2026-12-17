@@ -420,11 +420,13 @@ The entry skill keeps the shared workflow and loads one reference:
 [other agents](skills/goal-orchestrator/references/other-agents.md). Identify the
 app from the environment and exposed tools, never from the model's name.
 
-For an explicit run, what the agent can do picks the launch path:
+For an explicit run, what the agent can do picks the launch path. If you say to go
+ahead without a native goal, that comes first: the agent uses path 3 on any host,
+after checking for an unfinished goal.
 
-1. **Goal tools it can call** (Codex, Kimi, and Muse have them): inspect state,
-   preserve an unfinished goal, create the goal, read it back, then work under it.
-   If the tools aren't listed, search for them first.
+1. **Goal tools that read, create, and complete a goal** (Codex, Kimi, and Muse have
+   them): inspect state, preserve an unfinished goal, create the goal, read it back,
+   then work under it. If the tools aren't listed, search for them first.
 2. **A `/goal` command only you can type** (Claude Code, OpenCode, and others): the
    agent hands over the exact text and stops. Displaying it is not a launch.
 3. **No native goal:** the agent does the authorized work from the brief. It says up
@@ -432,9 +434,8 @@ For an explicit run, what the agent can do picks the launch path:
    criterion, and never reports a goal as created, active, or completed.
 
 Path 3 also applies when a host has `/goal` but nobody can type it (`claude -p`,
-`opencode run`, a subagent), or when you say to go ahead without a native goal. To
-use a drafted goal on a host with no `/goal`, paste it as an ordinary prompt
-without the `/goal ` prefix.
+`opencode run`, a subagent). To use a drafted goal on a host with no `/goal`, paste
+it as an ordinary prompt without the `/goal ` prefix.
 
 If task setup or activation is pending or fails, report that state and preserve the
 requested destination.

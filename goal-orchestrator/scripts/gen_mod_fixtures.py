@@ -85,6 +85,12 @@ EDGE_CASES = {
     "goal in a comment opened inside another goal": f"{MANUAL}- Manual: Old checks. <!--\n\n{GOAL}\n-->\n",
     "Command record in a comment opened in a bullet": f"{MANUAL}- Manual: Old checks. <!--\n{CHECK}- Manual: End. -->\n",
     "archived goal after a code fence in a list": f"- ```sh\n  npm test\n  ```\n\n<!-- archived\n```text\n{GOAL}```\n-->\n",
+    "archived goal after a Command bullet that is not a record":
+        f"- ```sh\n  npm test\n  ```\n\n- Command: npm test <!-- archived\n```text\n{GOAL}```\n-->\n",
+    "archived goal after a record and a comment opener":
+        f"- ```sh\n  npm test\n  ```\n\n{CHECK.rstrip()} <!-- archived\n```text\n{GOAL}```\n-->\n",
+    "comment opener inside a record, then an arrow":
+        HEAD + CHECK.replace("exit 0", "no <!-- left") + "\nThe arrow --> is text.\n",
     "archived goal after a code fence in a quote": f"> ```sh\n> npm test\n\n<!-- archived\n{GOAL}\n-->\n",
     "fenced goal about an unclosed comment": f"```text\n{GOAL.replace('expiry', 'titles with <!-- in them')}```\n",
     "goal after inline code that shows a comment opener": f"Archive it with `<!--`.\n\n{GOAL}",
