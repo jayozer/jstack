@@ -76,11 +76,14 @@ Only while the skill is active. Read from prompts whose origin is the person
     to", the object may also be "a goal" or "this", and one open ending may name the
     task ("to fix the login tests"), unless it holds a question, a condition, or a
     negation.
-  - Text after the order cancels it if it opens with a condition or a negation, asks a
-    question straight away, or mentions approval.
+  - Text after the order cancels it if it opens with a negation, asks a question
+    straight away, or anywhere in it states a condition or mentions approval.
   - *Draft:* "draft it", "don't start, run, implement, or delegate", "not yet",
     "hold off", "back to draft", "keep planning", unless a run order follows in the
     same sentence. After a run order, they win.
+  - *Taking a run order back* also returns to draft: a sentence that is only "stop",
+    "wait", "pause", "cancel it", or similar, "wait for my go-ahead", "do not
+    proceed", "do not create a goal", "never mind". "Stop the dev server" is not one.
   - Anything else leaves the mode as it was. Typographic quotes count as plain ones,
     and a fenced code block is never an order.
 - The band labels the result **(inferred)** until a phrase states it.
@@ -151,10 +154,12 @@ in it are ignored.
 `Command:` bullet is a check only in the goal's first `Verification:` section, at
 the same indentation as that section's other bullets, with nothing above it, from the
 first heading on, except headings at the goal's own indentation, bullets up to three
-spaces further in, blank lines, and wrapped text indented under a bullet. A goal inside an HTML comment is
-skipped. A `Command:` bullet anywhere else is a
-diagnostic, and a goal with a diagnostic has no checks to run. The mod does not stage
-or copy such a goal.
+spaces further in, blank lines, and wrapped text indented under a bullet. A `Command:`
+bullet anywhere else is a diagnostic, and so is a comment left open on a line of the
+goal, or a hidden control character. A goal with a diagnostic has no checks to run,
+and the mod does not stage or copy it. A goal inside an HTML comment is skipped,
+wherever on a line the comment opened; `<!--` in inline code, in a code fence, or in
+a `Command:` record opens nothing.
 
 **Rules.**
 
@@ -217,7 +222,8 @@ because the person asked. The mod never opens it unasked.
 │ Checks [ ⚠ Command  npm run lint ▾ ]                                    │
 │ ⚠ evidence "stdout" does not say what output proves the check.          │
 │ /goal Fix password-reset token expiration without changing the …        │
-│ [ 1 Put /goal in prompt ] [ 2 Copy ] [ 3 Ask Claude to fix ] [ Close ]  │
+│ [ 1 Put /goal in prompt ] [ 2 Copy ] [ 3 Ask Claude to fix ]            │
+│ [ 4 Authorize run ] [ Close ]                                           │
 ╰─────────────────────────────────────────────────────────────────────────╯
 ```
 
@@ -234,7 +240,7 @@ The draft and check pickers are `Select` elements. The goal text is drawn as
 | Copy | `$.ui.copy` with the block, on the surface that was pressed. Not offered for a cut-off goal |
 | Ask Claude to fix | `$.prompt.fill` with a request naming each finding |
 | Switch route | `$.prompt.fill` with the other route's phrase from `SKILL.md` |
-| Authorize run | `$.prompt.fill` with "Those decisions are settled; run it now." |
+| Authorize run | `$.prompt.fill` with "Those decisions are settled; run it now." Draft mode only; with a draft, only for the latest one, and not if it is cut off |
 | Keep drafting | `$.prompt.fill` with "Stay in draft mode; don't implement or delegate yet." |
 | Goal status | `$.command.run({ command: 'goal' })`, which only displays state |
 | Hide | Hides the band; the status line remains; `/goal-orchestrator-status` shows it again |

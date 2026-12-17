@@ -315,6 +315,48 @@ export const EDGE_FIXTURES: GoalFixture[] = [
     diagnostics: [[]],
   },
   {
+    source: "goal in a second comment on one line",
+    text: "<!-- note --> <!-- archived\n/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n\n-->\n",
+    counts: [],
+    diagnostics: [],
+  },
+  {
+    source: "goal in a comment opened after prose",
+    text: "Archived <!--\n/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n\n-->\n",
+    counts: [],
+    diagnostics: [],
+  },
+  {
+    source: "goal in a comment opened inside another goal",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Manual: Read the docs.\n- Manual: Old checks. <!--\n\n/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n\n-->\n",
+    counts: [135],
+    diagnostics: [["HTML comment opened at line 11 is not closed on that line, so no check runs; remove it from the goal: '- Manual: Old checks. <!--'"]],
+  },
+  {
+    source: "Command record in a comment opened in a bullet",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Manual: Read the docs.\n- Manual: Old checks. <!--\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n- Manual: End. -->\n",
+    counts: [219],
+    diagnostics: [["HTML comment opened at line 11 is not closed on that line, so no check runs; remove it from the goal: '- Manual: Old checks. <!--'"]],
+  },
+  {
+    source: "goal after inline code that shows a comment opener",
+    text: "Archive it with `<!--`.\n\n/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n",
+    counts: [148],
+    diagnostics: [[]],
+  },
+  {
+    source: "goal after an empty comment",
+    text: "<!-->\n/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n",
+    counts: [148],
+    diagnostics: [[]],
+  },
+  {
+    source: "goal that mentions comments",
+    text: "/goal Fix expiry.\n\nDone when:\n- It removes `<!--` and <!-- TODO --> markers.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n",
+    counts: [183],
+    diagnostics: [[]],
+  },
+  {
     source: "goal in a comment after another goal",
     text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Manual: Read the docs.\n<!--\n/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n\n-->\n",
     counts: [108],
@@ -337,6 +379,54 @@ export const EDGE_FIXTURES: GoalFixture[] = [
     text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n\nIf blocked: Stop and ask me.\n",
     counts: [148],
     diagnostics: [["Goal block ended at line 10: text at line 12 is outside the goal format; put it in a bullet under a section heading: 'If blocked: Stop and ask me.'"]],
+  },
+  {
+    source: "inline If blocked after a tab",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n\nIf blocked:\tStop and ask me.\n",
+    counts: [148],
+    diagnostics: [["Goal block ended at line 10: text at line 12 is outside the goal format; put it in a bullet under a section heading: 'If blocked:\tStop and ask me.'"]],
+  },
+  {
+    source: "inline If blocked in bold",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n\n**If blocked:** Stop and ask me.\n",
+    counts: [148],
+    diagnostics: [["Goal block ended at line 10: text at line 12 is outside the goal format; put it in a bullet under a section heading: '**If blocked:** Stop and ask me.'"]],
+  },
+  {
+    source: "inline If blocked as a markdown heading",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n\n### If blocked: stop and ask me.\n",
+    counts: [148],
+    diagnostics: [["Goal block ended at line 10: text at line 12 is outside the goal format; put it in a bullet under a section heading: '### If blocked: stop and ask me.'"]],
+  },
+  {
+    source: "hidden character before Command",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n",
+    counts: [149],
+    diagnostics: [["Hidden control character at line 10, so no check runs; delete it: '- \ufffdCommand: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}'"]],
+  },
+  {
+    source: "hidden character before Verification",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\n\u001fVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n",
+    counts: [68],
+    diagnostics: [["Goal block ended at line 7: text at line 9 is outside the goal format; put it in a bullet under a section heading: '\ufffdVerification:'"]],
+  },
+  {
+    source: "hidden character on a blank line",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n",
+    counts: [83],
+    diagnostics: [["Goal block ended at line 10: unrecognized line '\ufffd'"]],
+  },
+  {
+    source: "byte order mark inside a goal",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- ﻿Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n",
+    counts: [149],
+    diagnostics: [["Hidden control character at line 10, so no check runs; delete it: '- \ufffdCommand: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}'"]],
+  },
+  {
+    source: "byte order mark before a goal",
+    text: "﻿/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n",
+    counts: [148],
+    diagnostics: [[]],
   },
   {
     source: "unicode line separator in a bullet",

@@ -93,7 +93,6 @@ describe('no change: anything but a plain order that opens the prompt', () => {
     'Run it when the migration is done.',
     'Run it. But only after I approve.',
     'Run the goal. Start once I say so.',
-    'Run it now. Wait for my approval first.',
     "Run it. Don't do it yet.",
     'Run the goal. Show me the plan first.',
     'Run it now. On second thought, keep going with the brief.',
@@ -132,9 +131,11 @@ describe('no change: conditions and second thoughts after an order', () => {
   each(null, [
     'Use goal-orchestrator to run a goal for this repo on my go-ahead.',
     'Use goal-orchestrator to run a goal for this project as long as CI passes.',
-    'Run the proposed goal. Please wait for my go-ahead.',
     'Run the proposed goal. Start only after the tests pass.',
-    'Run it. Hold until Monday.',
+    'Run the goal. Please do so only if the tests pass.',
+    'Run the goal. Do it assuming CI is green.',
+    'Define and run a goal to fix login contingent on CI passing.',
+    'Define and run a goal to fix login, CI permitting.',
   ])
 })
 
@@ -153,6 +154,32 @@ describe('draft', () => {
     "Don't run the goal until I confirm.",
     'Hold off, back to draft.',
     "Don't delegate.",
+    // Taking back an earlier order
+    'Run it now. Wait for my approval first.',
+    'Run the proposed goal. Please wait for my go-ahead.',
+    'Run it. Hold until Monday.',
+    'Please wait for my go-ahead.',
+    'Stop. Do not proceed.',
+    'Stop',
+    'Thanks\nPlease stop working on this.',
+    'Can you pause the goal for now?',
+    'Actually, hold on a second.',
+    'Cancel it.',
+    'Do not create a goal.',
+    "Don't go ahead with that.",
+    'Never mind.',
     PHRASES.draft,
+  ])
+})
+
+describe('no change: ordinary words that are not about the goal', () => {
+  each(null, [
+    'Stop the dev server.',
+    'Stop the dev server, then rerun the tests.',
+    'Cancel button should be red.',
+    'Add a wait for the upload to finish.',
+    'The page should hold the scroll position.',
+    "Don't stop.",
+    'Do not commit until I review the diff.',
   ])
 })

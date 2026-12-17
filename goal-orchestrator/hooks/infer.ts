@@ -46,13 +46,19 @@ export function inferRoute(text: string): GoalRoute | null {
 
 const RUN_VERB = '(?:run|start|execute|pursue|launch|kick off)'
 
+/** What can follow `stop` or `wait` when the goal itself is meant, not `stop the dev server`. */
+const STOPPED = String.raw`(?: (?:now|here|there|please|for now|working|work|everything|it|this|that|on|a (?:moment|minute|second|sec)|the (?:goal|run|work)))*`
+
+/** Draft phrases, and words that take back an earlier order; `m`: a sentence can start on a new line. */
 const DRAFT = new RegExp(
   [
-    String.raw`\b(?:do not|don't|dont|never|not)\s+(?:yet\s+|(?:\w+\s+){0,3}to\s+)?(?:${RUN_VERB}|implement|delegate)\b`,
+    String.raw`\b(?:do not|don't|dont|never|not)\s+(?:yet\s+|(?:\w+\s+){0,3}to\s+)?(?:${RUN_VERB}|implement|delegate|proceed|continue|begin|go ahead|(?:create|set)(?: (?:a|the|any|this))?(?: new)? goal)\b`,
+    String.raw`(?:^|[.!?;] ?)(?:(?:please|ok(?:ay)?|actually|no|sorry|but|let's|(?:can|could|would|will) you)[,.!]? )*(?:(?:stop|wait|pause|hold|halt|cancel|abort)${STOPPED}(?=\W*$|[.,;!?])|(?:stop|wait|pause|hold) (?:for (?:me|my|our|approval|confirmation)|until)\b)`,
+    String.raw`\b(?:never ?mind|changed my mind|not now)\b`,
     String.raw`\b(?:not yet|hold off|(?:back to|stay in) draft|draft (?:it|this|a goal|the goal|only|mode))\b`,
     String.raw`\b(?:just (?:plan|draft)|keep (?:planning|drafting))\b`,
   ].join('|'),
-  'i',
+  'im',
 )
 
 // Leaving draft is an allow-list. The prompt must open with one of the orders
@@ -93,8 +99,12 @@ const RUN = new RegExp(
   )}(?:,? ${ENDING})*(?:${LIMIT}|${TASK})?(?:[.!](?= )|[.!]?$)`,
   'i',
 )
+const CONDITION = any(
+  'if|when|once|after|unless|until|till|before|whether|assuming|provided|providing|pending|in case|(?:as|so) (?:soon|long) as',
+  String.raw`subject to|contingent|condition(?:al|ally|ed)?|depend(?:s|ent|ing)|in the event|permitting|only(?! where)`,
+)
 const HEDGE = any(
-  'if|when|once|after|unless|until|before|whether|assuming|provided|pending|in case|(?:as|so) (?:soon|long) as|subject to',
+  CONDITION,
   'should|maybe|or|but|only|not|never|no|wait|stop|hold|later|tomorrow|tonight|actually',
 )
 const SIGN_OFF = String.raw`\b(?:approv|confirm|sign(?:ed)?[- ]off|go[- ]ahead)`
@@ -102,17 +112,20 @@ const HEDGED_TASK = new RegExp(String.raw`\b${HEDGE}\b|n't\b|${SIGN_OFF}`, 'i')
 /** Later words that take the order back or put it off, or ask something straight after it. */
 const TAKEN_BACK = new RegExp(
   [
-    String.raw`^(?:${HEDGE}\b|\W|[^.!]*\?)|${SIGN_OFF}|\b(?:yet|first|ask me|cancel|second thought|wait|hold|pause|start|begin|after|until|unless|once)\b`,
-    String.raw`\b(?:don't|do not)(?: do\b|\W*$)|\b(?:if|when|once|after|unless|until|before) i\b`,
+    String.raw`^(?:${HEDGE}\b|\W|[^.!]*\?)|${SIGN_OFF}|\b${CONDITION}\b`,
+    String.raw`\b(?:yet|first|ask me|cancel|second thought|wait|hold|pause|start|begin)\b|\b(?:don't|do not)(?: do\b|\W*$)`,
   ].join('|'),
   'i',
 )
 
 export function inferMode(text: string): GoalMode | null {
-  const words = normalize(text).replace(/\s+/g, ' ').trim()
+  const lines = normalize(text).replace(/\s*\n\s*/g, '\n').replace(/[^\S\n]+/g, ' ').trim()
+  // Both forms have the same length, so the order ends at the same place in each.
+  const words = lines.replace(/\n/g, ' ')
   const order = RUN.exec(words)
-  const rest = words.slice(order?.[0].length ?? 0).trim()
-  if (DRAFT.test(rest)) return 'draft'
+  const end = order?.[0].length ?? 0
+  const rest = words.slice(end).trim()
+  if (DRAFT.test(rest) || DRAFT.test(lines.slice(end).trim())) return 'draft'
   if (order === null) return null
   const { task, defined } = order.groups!
   if (task !== undefined && (defined === undefined || HEDGED_TASK.test(task))) return null

@@ -21,6 +21,10 @@ const SECTION_HEADINGS = new Set([
 const LEGACY_PREFIXES = ['done only when', 'constraints:', 'verification:', 'stop after']
 const BLOCK_ENDS = ['```', '~~~', '#', '<!--']
 const BULLET_RE = /^(?:[-*+] |[0-9]+\. )/
+/** An HTML comment opener, or the inline code that may show one. */
+const OPENER_RE = /(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)|<!--/gs
+/** Control characters and the byte order mark; see HIDDEN_RE in scripts/goal_parsing.py. */
+const HIDDEN_RE = /[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ufeff]/
 const COMMAND_FIELDS = new Set(['command', 'cwd', 'expected_exit', 'evidence'])
 const BARE_EVIDENCE = new Set(['stdout', 'output', 'passes', 'full output', 'clean output'])
 // The authoring placeholders benchmark_goals.py reserves: [TEST COMMAND], <command>.
@@ -60,8 +64,11 @@ const startsGoal = (line: string) => line === '/goal' || line.startsWith('/goal 
 
 const endsBlock = (line: string) => startsGoal(line) || BLOCK_ENDS.some(prefix => line.startsWith(prefix))
 
-/** `If blocked: stop.` on one line. */
-const isInlineSection = (line: string) => [...SECTION_HEADINGS].some(heading => line.toLowerCase().startsWith(`${heading} `))
+/** `If blocked: stop.` on one line, with or without markdown around the name. */
+function isInlineSection(line: string): boolean {
+  const plain = line.toLowerCase().replace(/^#+\s*|[*_`]+/g, '')
+  return [...SECTION_HEADINGS].some(heading => plain.startsWith(heading))
+}
 
 const hasLegacyPrefix = (lower: string) => LEGACY_PREFIXES.some(prefix => lower.startsWith(prefix))
 
@@ -112,6 +119,22 @@ function fenceAfter(fence: string | null, line: string): string | null {
   return match[1]!.startsWith(fence) && !match[2]!.trim() ? null : fence
 }
 
+/** Whether an HTML comment is still open after `line`. */
+function commentAfter(isOpen: boolean, line: string): boolean {
+  for (;;) {
+    if (isOpen) {
+      const close = line.indexOf('-->')
+      if (close === -1) return true
+      line = line.slice(close + 3)
+    } else {
+      const opener = [...line.matchAll(OPENER_RE)].find(match => match[0] === '<!--')
+      if (opener === undefined) return false
+      line = line.slice(opener.index + 2) // `<!-->` is a whole comment
+    }
+    isOpen = !isOpen
+  }
+}
+
 /** How far a section's bullets may sit from its heading; four spaces is a code block. */
 const BULLET_INDENTS = ['', ' ', '  ', '   ']
 
@@ -150,8 +173,8 @@ function misplacedCommand(lines: string[]): number {
 const countChars = (text: string) => [...text].length
 
 export function findGoalBlocks(text: string): GoalBlock[] {
-  const original = splitKeepEnds(text)
-  const lines = original.map(line => line.replace(/(?:\r\n|\r|\n)$/, ''))
+  const original = splitKeepEnds(text.replace(/^\ufeff/, ''))
+  const lines = original.map(line => line.replace(/[\r\n]+$/, '').replace(new RegExp(HIDDEN_RE, 'g'), '\ufffd'))
   const records: GoalBlock[] = []
   let fence: string | null = null
   let i = 0
@@ -160,15 +183,17 @@ export function findGoalBlocks(text: string): GoalBlock[] {
   while (i < lines.length) {
     const stripped = lines[i]!.trim()
     // A goal that is commented out is not offered.
-    if (isInComment || (fence === null && stripped.startsWith('<!--'))) {
-      isInComment = !stripped.includes('-->')
+    if (isInComment) {
+      isInComment = commentAfter(true, stripped)
       i += 1
       continue
     }
     const rest = stripped.startsWith('/goal ') ? stripped.slice('/goal '.length).trim() : ''
     const firstWord = rest ? rest.split(/\s+/)[0]! : ''
     if (!rest || CLAUDE_SUBCOMMANDS.has(firstWord)) {
+      const wasFenced = fence !== null
       fence = fenceAfter(fence, stripped)
+      isInComment = !wasFenced && fence === null && commentAfter(false, stripped)
       i += 1
       continue
     }
@@ -287,12 +312,14 @@ export function findGoalBlocks(text: string): GoalBlock[] {
       openFence = fenceAfter(openFence, following)
       const isSection = isHeading(following) || isSectionLike(following)
       if (startsGoal(following) || (fence !== null && openFence === null)) break
-      if (!wasOpen && following.startsWith('#') && !isSection) break
+      const isLostSection = isSection || (rejected === null && isInlineSection(following))
+      if (!wasOpen && following.startsWith('#') && !isLostSection) break
       if (following && rejected === null) {
         rejected = cursor
         isLost =
           fence !== null ||
-          (section !== null && (openFence !== null || isInlineSection(following))) ||
+          (section !== null &&
+            (openFence !== null || isInlineSection(following) || HIDDEN_RE.test(original[cursor]!))) ||
           (following.startsWith('<!--') && cursor === end + 1)
       }
       isLost ||= section !== null && !wasOpen && isSection
@@ -305,8 +332,29 @@ export function findGoalBlocks(text: string): GoalBlock[] {
         ),
       )
     }
-    const misplaced = diagnostics.length === 0 ? misplacedCommand(lines.slice(start, end + 1)) : -1
-    if (misplaced !== -1) {
+    const body = lines.slice(start, end + 1)
+    const hidden = original.slice(start, end + 1).findIndex(line => HIDDEN_RE.test(line))
+    let opened = -1
+    let isOpen = false
+    for (const [at, line] of body.entries()) {
+      // `<!--` inside a Command record is data.
+      if (isOpen || !isCommand(line.trim())) isOpen = commentAfter(isOpen, line)
+      if (isOpen && opened === -1) opened = at
+    }
+    isInComment = isOpen && fence === null
+    const misplaced = misplacedCommand(body)
+    if (diagnostics.length > 0) {
+      // The goal already has an error, so nothing more is needed to stop its checks.
+    } else if (hidden !== -1) {
+      diagnostics.push(
+        `Hidden control character at line ${start + hidden + 1}, so no check runs; delete it: '${body[hidden]!.trim()}'`,
+      )
+    } else if (opened !== -1) {
+      diagnostics.push(
+        `HTML comment opened at line ${start + opened + 1} is not closed on that line, so no check runs; ` +
+          `remove it from the goal: '${body[opened]!.trim()}'`,
+      )
+    } else if (misplaced !== -1) {
       diagnostics.push(
         `Command record at line ${start + misplaced + 1} is not plainly a bullet of the goal's 'Verification:' section, ` +
           `so no check runs; move examples out and indent wrapped lines: '${lines[start + misplaced]!.trim()}'`,

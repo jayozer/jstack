@@ -47,7 +47,6 @@ RUNTIME_SUBCOMMANDS = {
 SECTION_HEADINGS = {
     "done when:", "constraints:", "verification:", "if blocked:", "decisions needed:",
 }
-INLINE_SECTIONS = tuple(f"{heading} " for heading in SECTION_HEADINGS)
 LEGACY_PREFIXES = ("done only when", "constraints:", "verification:", "stop after")
 BLOCK_ENDS = ("```", "~~~", "#", "<!--")
 
@@ -70,6 +69,11 @@ BULLET_RE = re.compile(r"^(?:[-*+] |[0-9]+\. )")
 
 LINE_RE = re.compile(r"[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+")
 FENCE_RE = re.compile(r"(`{3,}(?!.*`)|~{3,})(.*)")
+# An HTML comment opener, or the inline code that may show one.
+OPENER_RE = re.compile(r"(?<!`)(`+)(?!`).+?(?<!`)\1(?!`)|<!--")
+# Control characters and the byte order mark. Nobody sees them, and Python and
+# JavaScript disagree on which of them are spaces.
+HIDDEN_RE = re.compile(r"[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ufeff]")
 
 
 def _split_lines(text: str, *, keepends: bool = False) -> list[str]:
@@ -91,6 +95,21 @@ def _fence_after(fence: str | None, line: str) -> str | None:
     if fence is None:
         return marker
     return None if marker.startswith(fence) and not info.strip() else fence
+
+
+def _comment_after(is_open: bool, line: str) -> bool:
+    """Whether an HTML comment is still open after ``line``."""
+    while True:
+        if is_open:
+            _, closer, line = line.partition("-->")
+            if not closer:
+                return True
+        else:
+            start = next((m.start() for m in OPENER_RE.finditer(line) if m.group() == "<!--"), None)
+            if start is None:
+                return False
+            line = line[start + 2 :]  # "<!-->" is a whole comment
+        is_open = not is_open
 
 
 def _is_bullet(line: str) -> bool:
@@ -159,6 +178,11 @@ def _is_section_like(line: str) -> bool:
     return f"{core}:" in SECTION_HEADINGS
 
 
+def _is_inline_section(line: str) -> bool:
+    """``If blocked: stop.`` on one line, with or without markdown around the name."""
+    return re.sub(r"^#+\s*|[*_`]+", "", line.lower()).startswith(tuple(SECTION_HEADINGS))
+
+
 def _is_plain_prose(line: str) -> bool:
     """True for a non-empty line that carries no goal structure of its own."""
     lower = line.lower()
@@ -192,8 +216,9 @@ def find_goal_block_records(
     list that names any line where the parser had to stop early.
     """
     subcommands = RUNTIME_SUBCOMMANDS[runtime]
+    text = text.removeprefix("\ufeff")  # a file's byte order mark
     records: list[dict[str, Any]] = []
-    lines = _split_lines(text)
+    lines = [HIDDEN_RE.sub("\ufffd", line) for line in _split_lines(text)]
     original_lines = _split_lines(text, keepends=True)
     fence: str | None = None
     i = 0
@@ -202,8 +227,8 @@ def find_goal_block_records(
     while i < len(lines):
         stripped = lines[i].strip()
         # A goal that is commented out is not offered, checked, or run.
-        if in_comment or (fence is None and stripped.startswith("<!--")):
-            in_comment = "-->" not in stripped
+        if in_comment:
+            in_comment = _comment_after(True, stripped)
             i += 1
             continue
         rest = stripped[len("/goal ") :].strip() if stripped.startswith("/goal ") else ""
@@ -212,7 +237,8 @@ def find_goal_block_records(
             rest = rest[3:].strip()
         first_word = rest.split()[0] if rest else ""
         if not rest or (not escaped and first_word in subcommands):
-            fence = _fence_after(fence, stripped)
+            was_fence, fence = fence, _fence_after(fence, stripped)
+            in_comment = not was_fence and not fence and _comment_after(False, stripped)
             i += 1
             continue
 
@@ -338,6 +364,18 @@ def find_goal_block_records(
                 )
             break
 
+        body = range(start_index, end_index + 1)
+        hidden = next((k for k in body if HIDDEN_RE.search(original_lines[k])), None)
+        is_open = False
+        opened: int | None = None
+        for k in body:
+            # "<!--" inside a Command record is data.
+            if is_open or not _is_command(lines[k].strip()):
+                is_open = _comment_after(is_open, lines[k])
+            if is_open and opened is None:
+                opened = k
+        in_comment = is_open and not fence
+
         # The raw body keeps blank lines and original spacing; only the
         # "/goal " prefix on the first line is dropped.
         first_raw = original_lines[start_index].lstrip()[len("/goal ") :]
@@ -356,8 +394,11 @@ def find_goal_block_records(
             following = lines[cursor].strip()
             was_open, open_fence = open_fence, _fence_after(open_fence, following)
             is_section = following.lower() in SECTION_HEADINGS or _is_section_like(following)
+            is_heading = following.startswith("#") and not (
+                is_section or rejected is None and _is_inline_section(following)
+            )
             if following == "/goal" or following.startswith("/goal ") or (fence and not open_fence) or (
-                not was_open and following.startswith("#") and not is_section
+                not was_open and is_heading
             ):
                 break
             excerpt_end = cursor
@@ -365,7 +406,9 @@ def find_goal_block_records(
                 rejected = cursor
                 is_lost = bool(
                     fence
-                    or current_section and (open_fence or following.lower().startswith(INLINE_SECTIONS))
+                    or current_section and (
+                        open_fence or _is_inline_section(following) or HIDDEN_RE.search(original_lines[cursor])
+                    )
                     or following.startswith("<!--") and cursor == end_index + 1
                 )
             is_lost = is_lost or bool(current_section and not was_open and is_section)
@@ -377,7 +420,17 @@ def find_goal_block_records(
         if not diagnostics:
             excerpt_end = end_index
             misplaced = _misplaced_command(lines[start_index : end_index + 1])
-            if misplaced is not None:
+            if hidden is not None:
+                diagnostics.append(
+                    f"Hidden control character at {_line_ref(hidden + 1, source)}, so no check runs; "
+                    f"delete it: '{lines[hidden].strip()}'"
+                )
+            elif opened is not None:
+                diagnostics.append(
+                    f"HTML comment opened at {_line_ref(opened + 1, source)} is not closed on that line, "
+                    f"so no check runs; remove it from the goal: '{lines[opened].strip()}'"
+                )
+            elif misplaced is not None:
                 diagnostics.append(
                     f"Command record at {_line_ref(start_index + misplaced + 1, source)} is not "
                     f"plainly a bullet of the goal's 'Verification:' section, so no check runs; "

@@ -333,6 +333,18 @@ describe('guard', () => {
     })
   }
 
+  for (const words of ['Please wait for my go-ahead.', 'Stop. Do not proceed.', 'Do not create a goal.']) {
+    test(`deny: SetGoal is refused after "Run it now." then "${words}"`, { options: { guard: 'deny' } }, async ($, on) => {
+      const w = world(on)
+      await invoke($)
+      await say($, 'Run it now.')
+      await say($, words)
+      const denied = await $.tool.call({ tool: 'SetGoal', condition: 'all auth tests pass', ask_user: false })
+      expect(denied.deny).toContain('Skill selection alone does not authorize')
+      expect(w.tools).toEqual([])
+    })
+  }
+
   test('commit and push warn in any mode but run', async ($, on) => {
     const w = world(on)
     await invoke($, 'Autonomous: define and run this goal.')
@@ -437,6 +449,20 @@ describe('Goal Inspector pane', () => {
     expect(await ui.find({ type: 'Select' })).toBeUndefined()
     expect(await ui.find({ type: 'Text', text: /npm run lint/ })).toBeDefined()
     await ui.unmount()
+  })
+
+  test('Authorize run is offered for the latest draft until a run is authorized', async ($, on) => {
+    const w = world(on)
+    await invoke($)
+    await reply($, GOOD)
+    const ui = await $.ui.mount({ ...PANE, surface: 'desktop' })
+    await ui.press({ key: 'run' })
+    expect(w.filled).toEqual(['Those decisions are settled; run it now.'])
+    await ui.unmount()
+    await say($, w.filled[0]!)
+    const later = await $.ui.mount({ ...PANE, surface: 'desktop' })
+    expect(await later.find({ key: 'run' })).toBeUndefined()
+    await later.unmount()
   })
 
   test('with no draft it offers the route switch', async ($, on) => {

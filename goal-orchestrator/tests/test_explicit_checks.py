@@ -64,6 +64,8 @@ class ExplicitExecutionTests(unittest.TestCase):
             "wrapped bullets, numbered records", "fenced goal, then a brief", "two goals in one fence",
             "consistently indented goal", "bullets indented under their headings",
             "goal after an HTML comment", "comment opener inside a record",
+            "goal after inline code that shows a comment opener", "goal after an empty comment",
+            "goal that mentions comments", "byte order mark before a goal",
         }
         self.assertLess(runs, EDGE_CASES.keys())
         for name, goal in EDGE_CASES.items():

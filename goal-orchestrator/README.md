@@ -257,7 +257,8 @@ or copy it.
 
 The mode changes to run only when your prompt opens with a plain order, such as "run
 it now" or "define and run this goal". It prefers draft on purpose and misses some
-real orders; **Authorize run** fills in one that works.
+real orders; **Authorize run** fills in one that works. "Stop", "wait for my
+go-ahead", or "do not proceed" puts it back in draft.
 
 To try a local copy in any project, start Claude Code there with the absolute
 path to this folder; a relative path resolves against the folder you start in:

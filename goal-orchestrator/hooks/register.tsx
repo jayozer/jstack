@@ -555,6 +555,9 @@ export const register: Register = (on, options) => {
           {errorsOf(draft) + warningsOf(draft) > 0 && (
             <Button key="fix" label="Ask Claude to fix" hotkey={draft.cut ? '1' : '3'} onPress={() => fill($, fixRequest(draft))} />
           )}
+          {s.mode === 'draft' && draft === list.at(-1) && !draft.cut && (
+            <Button key="run" label="Authorize run" hotkey="4" onPress={() => fill($, PHRASES.run)} />
+          )}
           {close}
         </Box>
       </Box>
