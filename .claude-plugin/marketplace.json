@@ -5,7 +5,7 @@
     "email": "jayozer@gmail.com"
   },
   "metadata": {
-    "description": "Installable AI-agent skill kits: goal orchestration, YouTube automation, and Gemini video understanding.",
+    "description": "Goal Orchestrator: turn broad requests into measurable, verified goals for coding agents.",
     "version": "1.0.0"
   },
   "plugins": [
@@ -15,20 +15,6 @@
       "description": "Turn broad requests into an execution-ready brief and a measurable goal, with explicit launch, selective delegation, and verified completion. Works in Codex, Claude Code, Kimi Code, Muse Code, OpenCode, and other coding agents.",
       "category": "workflow",
       "keywords": ["codex", "claude-code", "kimi", "muse", "opencode", "antigravity", "grok", "cursor", "copilot", "pi", "goals", "subagents", "orchestration", "planning"]
-    },
-    {
-      "name": "yt-automation-kit",
-      "source": "./yt-automation-kit",
-      "description": "Research, plan, title/SEO, thumbnail, and repurpose YouTube videos (5 skills).",
-      "category": "content",
-      "keywords": ["youtube", "video", "seo", "thumbnail", "shorts"]
-    },
-    {
-      "name": "video-understanding-kit",
-      "source": "./video-understanding-kit",
-      "description": "Analyze local video files with Gemini multimodal models and timestamped, grounded answers.",
-      "category": "analysis",
-      "keywords": ["gemini", "video", "multimodal", "analysis"]
     }
   ]
 }
