@@ -239,7 +239,7 @@ goal-orchestrator/
 
 - Add `goal-orchestrator/.claude-plugin/types/` to `.gitignore`.
 - Skills stay auto-discovered; `plugin.json` does not list them.
-- No new marketplace entry. Install stays `/plugin install goal-orchestrator@jay-marketplace`.
+- No new marketplace entry. Install stays `/plugin install goal-orchestrator@jstack`.
 - README: what the mod shows, that a handover is not an active goal, that it was
   tested on 2.1.288, and that the mod API is marked early access.
 

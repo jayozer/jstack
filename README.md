@@ -1,4 +1,4 @@
-# Jay Marketplace
+# jstack
 
 A Claude Code **plugin marketplace** of installable AI-agent skill kits. Add the
 marketplace once, then pick which kits to install — globally or per-repo.
@@ -43,22 +43,22 @@ In Claude Code:
 
 ```text
 # 1. Add this marketplace (once per machine)
-/plugin marketplace add jayozer/jay-marketplace
+/plugin marketplace add jayozer/jstack
 
 # 2. Browse and install interactively...
 /plugin
 
 # ...or install a specific kit directly
-/plugin install goal-orchestrator@jay-marketplace
-/plugin install yt-automation-kit@jay-marketplace
-/plugin install video-understanding-kit@jay-marketplace
+/plugin install goal-orchestrator@jstack
+/plugin install yt-automation-kit@jstack
+/plugin install video-understanding-kit@jstack
 ```
 
 Equivalent non-interactive CLI:
 
 ```bash
-claude plugin marketplace add jayozer/jay-marketplace
-claude plugin install yt-automation-kit@jay-marketplace
+claude plugin marketplace add jayozer/jstack
+claude plugin install yt-automation-kit@jstack
 ```
 
 ### Choosing where a kit installs
@@ -78,20 +78,32 @@ scope from inside that repo, then commit the resulting `.claude/settings.json`.
 ### Update / remove
 
 ```text
-/plugin marketplace update jay-marketplace   # pull the latest kits
-/plugin uninstall yt-automation-kit@jay-marketplace
+/plugin marketplace update jstack   # pull the latest kits
+/plugin uninstall yt-automation-kit@jstack
 ```
+
+### Migrating from `jay-marketplace`
+
+This marketplace was renamed from `jay-marketplace` to `jstack`. Installed kits
+are recorded under the old name, so remove the old marketplace (this also
+uninstalls its kits and deletes their saved options), add the new one, then
+reinstall the kits you use:
+
+```text
+/plugin marketplace remove jay-marketplace
+/plugin marketplace add jayozer/jstack
+/plugin install goal-orchestrator@jstack
+```
+
+If a repo's committed `.claude/settings.json` names `jay-marketplace`, reinstall
+at Project scope from inside that repo and commit the updated file.
 
 ### Migrating from `agent-workflow-kit`
 
-The goal orchestration plugin was renamed to match its only skill. Existing
-installations should replace the old marketplace package explicitly:
-
-```text
-/plugin uninstall agent-workflow-kit@jay-marketplace
-/plugin marketplace update jay-marketplace
-/plugin install goal-orchestrator@jay-marketplace
-```
+The goal orchestration plugin was renamed to match its only skill. It was only
+ever published under the old marketplace name, so follow the
+[`jay-marketplace` steps](#migrating-from-jay-marketplace) above; they remove
+`agent-workflow-kit` and install `goal-orchestrator` in its place.
 
 Invocation depends on the host. In Codex the mention is unchanged:
 `$goal-orchestrator`. In Claude Code, plugin skills are namespaced by plugin

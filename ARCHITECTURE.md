@@ -1,8 +1,8 @@
-# Jay Marketplace Architecture Diagram
+# jstack Architecture Diagram
 
 ## Overview
 
-Jay Marketplace is a Claude Code plugin marketplace that provides installable AI-agent skill kits. It follows a plugin-based architecture where each kit contains one or more skills that can be installed globally (user scope) or per-repository (project scope).
+jstack is a Claude Code plugin marketplace that provides installable AI-agent skill kits. It follows a plugin-based architecture where each kit contains one or more skills that can be installed globally (user scope) or per-repository (project scope).
 
 ```
 ┌─────────────────────────────────────────────────────────────────┐
@@ -509,7 +509,7 @@ Each kit can include validation scripts:
 
 ## Summary
 
-Jay Marketplace is a well-structured plugin system that:
+jstack is a well-structured plugin system that:
 - Provides modular, installable AI agent skills
 - Uses auto-discovery for easy skill addition
 - Supports multiple installation scopes (user/project/local)

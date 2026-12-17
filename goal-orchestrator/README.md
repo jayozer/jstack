@@ -157,7 +157,7 @@ skill directory so its `references/` and UI metadata travel with it.
 | Codex project | `.agents/skills/goal-orchestrator` in the target repo | Same, from the target repo |
 | Claude personal | `~/.claude/skills/goal-orchestrator` | Slash-command list; `/goal-orchestrator` |
 | Claude project | `.claude/skills/goal-orchestrator` | Same, from the target repo |
-| Claude plugin | `/plugin install goal-orchestrator@jay-marketplace` | `/goal-orchestrator:goal-orchestrator` |
+| Claude plugin | `/plugin install goal-orchestrator@jstack` | `/goal-orchestrator:goal-orchestrator` |
 | Kimi personal | `~/.agents/skills/goal-orchestrator` or `~/.kimi-code/skills/goal-orchestrator` | New session, `/skill:goal-orchestrator` |
 | Kimi project | `.agents/skills/goal-orchestrator` or `.kimi-code/skills/goal-orchestrator` | Same, from the target repo |
 
@@ -256,11 +256,11 @@ path to this folder; a relative path resolves against the folder you start in:
 
 ```sh
 cd /path/to/your-project
-claude --plugin-dir /path/to/jay-marketplace/goal-orchestrator
+claude --plugin-dir /path/to/jstack/goal-orchestrator
 ```
 
 If the marketplace version is also installed, disable it while you test
-(`/plugin disable goal-orchestrator@jay-marketplace`) so only one copy of the
+(`/plugin disable goal-orchestrator@jstack`) so only one copy of the
 skill loads. Edits under `hooks/` reload while the session runs. Run the mod's tests with
 `claude plugin test ./goal-orchestrator`. After changing an example goal or
 `scripts/goal_parsing.py`, regenerate the parity fixtures with
