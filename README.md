@@ -19,9 +19,6 @@ the rest comes from their docs. See
 |---|---|---|---|
 | `goal-orchestrator` | Define measurable goals through Guided or Autonomous decisions, with explicit launch and verified completion. | `goal-orchestrator` | [README](goal-orchestrator/README.md) · [Usage guide](goal-orchestrator/GUIDE.md) |
 
-The `yt-automation-kit` and `video-understanding-kit` plugins were removed. Their
-last version is in the git history at commit `47cd746`.
-
 ## Using Goal Orchestrator
 
 Choose how decisions are made, then say whether to draft or run:
