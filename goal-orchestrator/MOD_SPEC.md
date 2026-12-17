@@ -78,12 +78,14 @@ Only while the skill is active. Read from prompts whose origin is the person
     negation.
   - Text after the order cancels it if it opens with a negation, asks a question
     straight away, or anywhere in it states a condition or mentions approval.
+    "Let me know when you're done" is a report request, not a condition.
   - *Draft:* "draft it", "don't start, run, implement, or delegate", "not yet",
     "hold off", "back to draft", "keep planning", unless a run order follows in the
     same sentence. After a run order, they win.
   - *Taking a run order back* also returns to draft: a sentence that is only "stop",
     "wait", "pause", "cancel it", or similar, "wait for my go-ahead", "do not
     proceed", "do not create a goal", "never mind". "Stop the dev server" is not one.
+    `/goal clear` returns to draft too.
   - Anything else leaves the mode as it was. Typographic quotes count as plain ones,
     and a fenced code block is never an order.
 - The band labels the result **(inferred)** until a phrase states it.
@@ -106,6 +108,7 @@ A `userConfig` option, `guard`, set in `/config`: `off`, `warn` (default),
 | --- | --- | --- | --- |
 | Draft | `Agent` (delegation) | Runs; band warning | Denied with the skill's sentence |
 | Draft | `SetGoal`, or `ProposeGoal` on older versions | `ask_user` forced to `true`; band warning | Denied with the skill's sentence |
+| Run | `SetGoal` or `ProposeGoal` | Unchanged | `ask_user` forced to `true`, unless the latest prompt is only a run order |
 | Draft | `Edit`, `Write`, `NotebookEdit` (not `goal.md`) | Runs; band warning | Runs; band warning |
 | Any | Bash with `git commit`, `git push`, `gh pr create`, `gh pr merge`, a package `publish`, or `deploy` | Runs; band warning | Runs; band warning |
 
@@ -115,6 +118,12 @@ are separate authority even in run mode (`SKILL.md` §2), and the mod cannot tel
 whether the user's request included them, so it only warns. The deny text is the
 skill's own sentence: "Skill selection alone does not authorize implementation,
 goal creation, or delegation."
+
+The mode is a reading of ordinary words, and no list covers every way to set a
+condition or take an order back. So `deny` does not rely on it to skip a dialog: a
+goal starts without one only when the person's latest prompt is, in full, a run order
+from the closed list, with no open task ending and nothing after it. `warn` is for
+people who accept the reading, including for unattended runs.
 
 The goal tool is `ProposeGoal` in 2.1.288's tool types and `SetGoal` in 2.1.349's,
 with the same input (`condition`, `ask_user`). One helper, `isGoalTool`, matches
@@ -159,7 +168,9 @@ bullet anywhere else is a diagnostic, and so is a comment left open on a line of
 goal, or a hidden control character. A goal with a diagnostic has no checks to run,
 and the mod does not stage or copy it. A goal inside an HTML comment is skipped,
 wherever on a line the comment opened; `<!--` in inline code, in a code fence, or in
-a `Command:` record opens nothing.
+a `Command:` record opens nothing. A fence inside a list or quote can be misread, so
+a goal that is commented out only when fences are read as plain text gets a
+diagnostic instead.
 
 **Rules.**
 

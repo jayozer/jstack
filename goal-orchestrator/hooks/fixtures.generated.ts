@@ -330,13 +330,31 @@ export const EDGE_FIXTURES: GoalFixture[] = [
     source: "goal in a comment opened inside another goal",
     text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Manual: Read the docs.\n- Manual: Old checks. <!--\n\n/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n\n-->\n",
     counts: [135],
-    diagnostics: [["HTML comment opened at line 11 is not closed on that line, so no check runs; remove it from the goal: '- Manual: Old checks. <!--'"]],
+    diagnostics: [["HTML comment opened at line 11 may hide part of this goal, so no check runs; close it on its own line or remove it: '- Manual: Old checks. <!--'"]],
   },
   {
     source: "Command record in a comment opened in a bullet",
     text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Manual: Read the docs.\n- Manual: Old checks. <!--\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n- Manual: End. -->\n",
     counts: [219],
-    diagnostics: [["HTML comment opened at line 11 is not closed on that line, so no check runs; remove it from the goal: '- Manual: Old checks. <!--'"]],
+    diagnostics: [["HTML comment opened at line 11 may hide part of this goal, so no check runs; close it on its own line or remove it: '- Manual: Old checks. <!--'"]],
+  },
+  {
+    source: "archived goal after a code fence in a list",
+    text: "- ```sh\n  npm test\n  ```\n\n<!-- archived\n```text\n/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n```\n-->\n",
+    counts: [148],
+    diagnostics: [["HTML comment opened at line 5 may hide part of this goal, so no check runs; close it on its own line or remove it: '<!-- archived'"]],
+  },
+  {
+    source: "archived goal after a code fence in a quote",
+    text: "> ```sh\n> npm test\n\n<!-- archived\n/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n\n-->\n",
+    counts: [],
+    diagnostics: [],
+  },
+  {
+    source: "fenced goal about an unclosed comment",
+    text: "```text\n/goal Fix titles with <!-- in them.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n```\n",
+    counts: [166],
+    diagnostics: [[]],
   },
   {
     source: "goal after inline code that shows a comment opener",
@@ -397,6 +415,18 @@ export const EDGE_FIXTURES: GoalFixture[] = [
     text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n\n### If blocked: stop and ask me.\n",
     counts: [148],
     diagnostics: [["Goal block ended at line 10: text at line 12 is outside the goal format; put it in a bullet under a section heading: '### If blocked: stop and ask me.'"]],
+  },
+  {
+    source: "inline If blocked with a space before its colon",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n\nIf blocked : Stop and ask me.\n",
+    counts: [148],
+    diagnostics: [["Goal block ended at line 10: text at line 12 is outside the goal format; put it in a bullet under a section heading: 'If blocked : Stop and ask me.'"]],
+  },
+  {
+    source: "If blocked heading with two spaces",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n\nIf  blocked:\n- Stop and ask me.\n",
+    counts: [148],
+    diagnostics: [["Goal block ended at line 10: text at line 12 is outside the goal format; put it in a bullet under a section heading: 'If  blocked:'"]],
   },
   {
     source: "hidden character before Command",

@@ -126,6 +126,13 @@ describe('lint rules', () => {
     expect(messages(goal(['Command: {"command": "npm test", "cwd": ".", "evidence": ""}']))).toContain(
       'error: evidence must be a nonempty string',
     )
+    // Python's json module rejects both of these too.
+    expect(messages(goal(['Command: {"command": "npm test", "cwd": ".", "expected_exit": 0.0, "evidence": "x"}']))).toContain(
+      'error: expected_exit must be an integer from 0 to 255',
+    )
+    expect(messages(goal(['Command:\u00a0{"command": "npm test", "cwd": ".", "evidence": "x"}']))).toContain(
+      'error: Command record is not single-line JSON',
+    )
   })
 
   test('bare evidence and placeholders are warnings', () => {

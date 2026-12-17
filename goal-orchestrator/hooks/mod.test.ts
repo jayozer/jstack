@@ -345,6 +345,33 @@ describe('guard', () => {
     })
   }
 
+  // Nobody can list every way to set a condition or take an order back, so `deny`
+  // keeps the dialog unless the latest words were only a run order.
+  for (const [first, later] of [
+    ['Run it now.', 'I would rather we left this alone.'],
+    ['Run it now, weather allowing.', undefined],
+    ['Define and run a goal to fix login, budget willing.', undefined],
+  ] as const) {
+    test(`deny: SetGoal keeps the approval dialog after "${later ?? first}"`, { options: { guard: 'deny' } }, async ($, on) => {
+      const w = world(on)
+      await invoke($, 'Autonomous: define and run this goal.')
+      await say($, first)
+      if (later !== undefined) await say($, later)
+      await $.tool.call({ tool: 'SetGoal', condition: 'all auth tests pass', ask_user: false })
+      expect(w.tools).toEqual([{ tool: 'SetGoal', input: { condition: 'all auth tests pass', ask_user: true } }])
+    })
+  }
+
+  test('/goal clear ends the run: the next goal needs a new order', { options: { guard: 'deny' } }, async ($, on) => {
+    const w = world(on)
+    await invoke($)
+    await say($, 'Run it now.')
+    await runCommand($, 'goal', 'clear')
+    const denied = await $.tool.call({ tool: 'SetGoal', condition: 'all auth tests pass', ask_user: false })
+    expect(denied.deny).toContain('Skill selection alone does not authorize')
+    expect(w.tools).toEqual([])
+  })
+
   test('commit and push warn in any mode but run', async ($, on) => {
     const w = world(on)
     await invoke($, 'Autonomous: define and run this goal.')

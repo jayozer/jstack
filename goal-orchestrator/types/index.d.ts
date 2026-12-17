@@ -23,6 +23,8 @@ export type GoalStatus = {
   routeSource: GoalSource
   mode: GoalMode
   modeSource: GoalSource
+  /** The person's latest prompt was nothing but a run order. */
+  isPlainOrder: boolean
   lifecycle: GoalLifecycle
   lifecycleAt: number | null
   /** The draft-mode context note was attached since the last switch to draft. */

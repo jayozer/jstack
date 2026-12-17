@@ -112,6 +112,28 @@ def _comment_after(is_open: bool, line: str) -> bool:
         is_open = not is_open
 
 
+def _open_comments(lines: list[str]) -> list[int | None]:
+    """For each line, where a comment open at its start began, or None.
+
+    This reads code fences as ordinary text, because a fence in a list or a quote
+    can be misread. An opener that no later line closes is text. A goal that is
+    commented out in this reading only is reported, not hidden.
+    """
+    last_close = max((k for k, line in enumerate(lines) if "-->" in line), default=-1)
+    starts: list[int | None] = []
+    opened: int | None = None
+    for k, line in enumerate(lines):
+        starts.append(opened)
+        if opened is None and _is_command(line.strip()):
+            continue
+        is_open = _comment_after(opened is not None, line)
+        if not is_open or k >= last_close:
+            opened = None
+        elif opened is None or "-->" in line:
+            opened = k
+    return [*starts, opened]
+
+
 def _is_bullet(line: str) -> bool:
     return bool(BULLET_RE.match(line))
 
@@ -180,7 +202,8 @@ def _is_section_like(line: str) -> bool:
 
 def _is_inline_section(line: str) -> bool:
     """``If blocked: stop.`` on one line, with or without markdown around the name."""
-    return re.sub(r"^#+\s*|[*_`]+", "", line.lower()).startswith(tuple(SECTION_HEADINGS))
+    plain = re.sub(r"\s+", " ", re.sub(r"^#+\s*|[*_`]+", "", line.lower())).replace(" :", ":")
+    return plain.startswith(tuple(SECTION_HEADINGS))
 
 
 def _is_plain_prose(line: str) -> bool:
@@ -224,6 +247,7 @@ def find_goal_block_records(
     i = 0
 
     in_comment = False
+    comment_at = _open_comments(lines)
     while i < len(lines):
         stripped = lines[i].strip()
         # A goal that is commented out is not offered, checked, or run.
@@ -366,15 +390,15 @@ def find_goal_block_records(
 
         body = range(start_index, end_index + 1)
         hidden = next((k for k in body if HIDDEN_RE.search(original_lines[k])), None)
-        is_open = False
-        opened: int | None = None
-        for k in body:
+        # The line whose comment hides part of the goal. In a code fence "<!--" is text,
+        # unless a later line closes it: the fence itself may have been misread.
+        opened = next((at for at in comment_at[start_index : end_index + 2] if at is not None), None)
+        for k in body if fence is None else ():
             # "<!--" inside a Command record is data.
-            if is_open or not _is_command(lines[k].strip()):
-                is_open = _comment_after(is_open, lines[k])
-            if is_open and opened is None:
+            if in_comment or not _is_command(lines[k].strip()):
+                in_comment = _comment_after(in_comment, lines[k])
+            if in_comment and opened is None:
                 opened = k
-        in_comment = is_open and not fence
 
         # The raw body keeps blank lines and original spacing; only the
         # "/goal " prefix on the first line is dropped.
@@ -427,8 +451,8 @@ def find_goal_block_records(
                 )
             elif opened is not None:
                 diagnostics.append(
-                    f"HTML comment opened at {_line_ref(opened + 1, source)} is not closed on that line, "
-                    f"so no check runs; remove it from the goal: '{lines[opened].strip()}'"
+                    f"HTML comment opened at {_line_ref(opened + 1, source)} may hide part of this goal, "
+                    f"so no check runs; close it on its own line or remove it: '{lines[opened].strip()}'"
                 )
             elif misplaced is not None:
                 diagnostics.append(

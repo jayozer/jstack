@@ -244,7 +244,7 @@ says a goal is active. Claude Code shows that itself, as described in the
 | Setting | Effect |
 | --- | --- |
 | `warn` (default) | The band warns when Claude starts a subagent, proposes a goal, or edits files in draft mode, and when it commits, pushes, opens a PR, publishes, or deploys in any mode |
-| `deny` | As `warn`, and also refuses subagents and goal creation in draft mode |
+| `deny` | As `warn`, and also refuses subagents and goal creation in draft mode. In run mode, you still approve each goal in Claude Code's dialog, unless your latest message was only a run order such as "run it now" |
 | `off` | No warnings |
 
 The mod never approves a tool call or changes the permission mode. Its lint

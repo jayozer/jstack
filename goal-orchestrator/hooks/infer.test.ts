@@ -2,7 +2,7 @@
 
 import { describe, expect, test } from 'claude-code/testing'
 
-import { PHRASES, inferMode } from './infer'
+import { PHRASES, inferMode, isPlainOrder } from './infer'
 
 const each = (mode: 'run' | 'draft' | null, prompts: string[]) => {
   for (const prompt of prompts) test(JSON.stringify(prompt), () => expect(inferMode(prompt)).toBe(mode))
@@ -54,6 +54,8 @@ describe('run: other plain orders', () => {
     'Settle the open questions, then start the goal.',
     '/goal-orchestrator:goal-orchestrator define and run this: make the failing test pass',
     'KICK OFF THE WORK!',
+    "Run it now. Let me know when you're done.",
+    'Run it now. Let me know if you get stuck.',
   ])
 })
 
@@ -136,6 +138,10 @@ describe('no change: conditions and second thoughts after an order', () => {
     'Run the goal. Do it assuming CI is green.',
     'Define and run a goal to fix login contingent on CI passing.',
     'Define and run a goal to fix login, CI permitting.',
+    'Run the goal. Please proceed should the tests pass.',
+    'Run the goal. Please do so on my OK.',
+    'Run it. You need my permission to proceed.',
+    'Define and run a goal to fix login on my signal.',
   ])
 })
 
@@ -168,6 +174,15 @@ describe('draft', () => {
     'Do not create a goal.',
     "Don't go ahead with that.",
     'Never mind.',
+    'Cancel this goal.',
+    'Please pause this goal.',
+    'Do not create any goals.',
+    'Please stop and wait for my approval.',
+    'Wait for the go-ahead.',
+    'Actually, don’t.',
+    'Run it now. Please stop all work.',
+    'Run it. I take that back.',
+    'Define and run a goal to fix login\nPlease cancel it.',
     PHRASES.draft,
   ])
 })
@@ -181,5 +196,28 @@ describe('no change: ordinary words that are not about the goal', () => {
     'The page should hold the scroll position.',
     "Don't stop.",
     'Do not commit until I review the diff.',
+    'Never mind the flaky test, just keep going.',
+    'Wait for our build to finish before reporting results.',
+  ])
+})
+
+describe('a plain order is the whole prompt, and nothing in it is open', () => {
+  const isPlain = (expected: boolean, prompts: string[]) => {
+    for (const prompt of prompts) test(JSON.stringify(prompt), () => expect(isPlainOrder(prompt)).toBe(expected))
+  }
+  isPlain(true, [
+    'Run it now.',
+    'Autonomous: define and run this goal.',
+    "Run it, but don't push.",
+    'Run the approved goal with a 50,000-token budget.',
+    PHRASES.run,
+  ])
+  isPlain(false, [
+    'Define and run a goal to fix the login tests.',
+    'Run it now. Use Postgres.',
+    'Run it once the moon is full.',
+    'Run it now, weather allowing.',
+    'Postgres.',
+    '',
   ])
 })

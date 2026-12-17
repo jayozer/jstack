@@ -25,6 +25,7 @@ import {
   inferRoute,
   isGoalFile,
   isOrchestratorSkill,
+  isPlainOrder,
   separateAuthority,
 } from './infer'
 import { GOAL_LIMIT, findGoalBlocks, lintGoal } from './lint'
@@ -46,6 +47,7 @@ const INITIAL_STATUS: GoalStatus = {
   routeSource: 'default',
   mode: 'draft',
   modeSource: 'default',
+  isPlainOrder: false,
   lifecycle: 'none',
   lifecycleAt: null,
   hasReminded: false,
@@ -198,6 +200,7 @@ async function activate($: $, words: string | undefined) {
     routeSource: route === null ? s.routeSource : 'stated',
     mode: mode ?? s.mode,
     modeSource: mode === null ? s.modeSource : 'stated',
+    isPlainOrder: words !== undefined && isPlainOrder(words),
   }))
   if (!before.isActive) await registerCommands($)
   await refreshStatusLine($)
@@ -263,6 +266,7 @@ export const register: Register = (on, options) => {
       routeSource: route === null ? current.routeSource : 'stated',
       mode: nextMode,
       modeSource: mode === null ? current.modeSource : 'stated',
+      isPlainOrder: isPlainOrder(e.text),
       // In draft after this prompt, the note has gone out now or earlier.
       hasReminded: nextMode === 'draft',
     }))
@@ -298,7 +302,17 @@ export const register: Register = (on, options) => {
     if ((await read($, status)).isActive) {
       const kind = goalCommandKind(e.args)
       if (kind === 'set') await setLifecycle($, 'submitted')
-      if (kind === 'clear') await setLifecycle($, 'cleared')
+      if (kind === 'clear') {
+        await setLifecycle($, 'cleared')
+        // The run the person ordered is over; the next goal needs a new order.
+        await update($, status, (s): GoalStatus => ({
+          ...s,
+          mode: 'draft',
+          modeSource: 'stated',
+          isPlainOrder: false,
+          hasReminded: false,
+        }))
+      }
       await update($, notice, () => null)
       await refreshStatusLine($)
     }
@@ -327,7 +341,9 @@ export const register: Register = (on, options) => {
         await setNotice($, 'goal-creation', 'Draft mode: Claude proposed a goal. Your approval stays required.', false)
       }
       await setLifecycle($, 'proposed')
-      const result = await next(isGuarded ? { ...e, ask_user: true } : e)
+      // Words can be misread, so `deny` skips the approval dialog only right after a plain run order.
+      const needsApproval = isGuarded || (guard === 'deny' && !s.isPlainOrder)
+      const result = await next(needsApproval ? { ...e, ask_user: true } : e)
       await setLifecycle($, result.deny !== undefined || result.isError === true ? 'declined' : 'approved')
       await refreshStatusLine($)
       return result

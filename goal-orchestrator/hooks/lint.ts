@@ -66,7 +66,7 @@ const endsBlock = (line: string) => startsGoal(line) || BLOCK_ENDS.some(prefix =
 
 /** `If blocked: stop.` on one line, with or without markdown around the name. */
 function isInlineSection(line: string): boolean {
-  const plain = line.toLowerCase().replace(/^#+\s*|[*_`]+/g, '')
+  const plain = line.toLowerCase().replace(/^#+\s*|[*_`]+/g, '').replace(/\s+/g, ' ').replace(/ :/g, ':')
   return [...SECTION_HEADINGS].some(heading => plain.startsWith(heading))
 }
 
@@ -135,6 +135,24 @@ function commentAfter(isOpen: boolean, line: string): boolean {
   }
 }
 
+/**
+ * For each line, where a comment open at its start began, reading code fences as
+ * ordinary text. See _open_comments in scripts/goal_parsing.py.
+ */
+function openComments(lines: string[]): Array<number | null> {
+  const lastClose = lines.findLastIndex(line => line.includes('-->'))
+  const starts: Array<number | null> = []
+  let opened: number | null = null
+  lines.forEach((line, at) => {
+    starts.push(opened)
+    if (opened === null && isCommand(line.trim())) return
+    const isOpen = commentAfter(opened !== null, line)
+    if (!isOpen || at >= lastClose) opened = null
+    else if (opened === null || line.includes('-->')) opened = at
+  })
+  return [...starts, opened]
+}
+
 /** How far a section's bullets may sit from its heading; four spaces is a code block. */
 const BULLET_INDENTS = ['', ' ', '  ', '   ']
 
@@ -179,6 +197,7 @@ export function findGoalBlocks(text: string): GoalBlock[] {
   let fence: string | null = null
   let i = 0
   let isInComment = false
+  const commentAt = openComments(lines)
 
   while (i < lines.length) {
     const stripped = lines[i]!.trim()
@@ -334,14 +353,14 @@ export function findGoalBlocks(text: string): GoalBlock[] {
     }
     const body = lines.slice(start, end + 1)
     const hidden = original.slice(start, end + 1).findIndex(line => HIDDEN_RE.test(line))
-    let opened = -1
-    let isOpen = false
-    for (const [at, line] of body.entries()) {
+    // The line whose comment hides part of the goal. In a code fence `<!--` is text,
+    // unless a later line closes it: the fence itself may have been misread.
+    let opened = commentAt.slice(start, end + 2).find(at => at !== null) ?? null
+    for (const [at, line] of fence === null ? body.entries() : []) {
       // `<!--` inside a Command record is data.
-      if (isOpen || !isCommand(line.trim())) isOpen = commentAfter(isOpen, line)
-      if (isOpen && opened === -1) opened = at
+      if (isInComment || !isCommand(line.trim())) isInComment = commentAfter(isInComment, line)
+      if (isInComment) opened ??= start + at
     }
-    isInComment = isOpen && fence === null
     const misplaced = misplacedCommand(body)
     if (diagnostics.length > 0) {
       // The goal already has an error, so nothing more is needed to stop its checks.
@@ -349,10 +368,10 @@ export function findGoalBlocks(text: string): GoalBlock[] {
       diagnostics.push(
         `Hidden control character at line ${start + hidden + 1}, so no check runs; delete it: '${body[hidden]!.trim()}'`,
       )
-    } else if (opened !== -1) {
+    } else if (opened !== null) {
       diagnostics.push(
-        `HTML comment opened at line ${start + opened + 1} is not closed on that line, so no check runs; ` +
-          `remove it from the goal: '${body[opened]!.trim()}'`,
+        `HTML comment opened at line ${opened + 1} may hide part of this goal, so no check runs; ` +
+          `close it on its own line or remove it: '${lines[opened]!.trim()}'`,
       )
     } else if (misplaced !== -1) {
       diagnostics.push(
@@ -441,7 +460,8 @@ function lintCheck(item: string): CheckLint {
   }
   let record: unknown
   try {
-    record = JSON.parse(body)
+    // Untrimmed: JSON allows only plain spaces and tabs around a record, as Python does.
+    record = JSON.parse(item.slice(colon + 1))
   } catch {
     return { kind: 'command', label: clip(body, 60), findings: [['error', 'Command record is not single-line JSON']] }
   }
@@ -467,7 +487,9 @@ function lintCheck(item: string): CheckLint {
 
   if ('expected_exit' in fields) {
     const expected = fields.expected_exit
-    if (typeof expected !== 'number' || !Number.isInteger(expected) || expected < 0 || expected > 255) {
+    // JavaScript reads 0.0 as the integer 0; Python does not.
+    const isWritten = /"expected_exit"\s*:\s*-?\d+\s*[,}]/.test(body)
+    if (typeof expected !== 'number' || !isWritten || !Number.isInteger(expected) || expected < 0 || expected > 255) {
       findings.push(['error', 'expected_exit must be an integer from 0 to 255'])
     }
   }

@@ -47,14 +47,15 @@ export function inferRoute(text: string): GoalRoute | null {
 const RUN_VERB = '(?:run|start|execute|pursue|launch|kick off)'
 
 /** What can follow `stop` or `wait` when the goal itself is meant, not `stop the dev server`. */
-const STOPPED = String.raw`(?: (?:now|here|there|please|for now|working|work|everything|it|this|that|on|a (?:moment|minute|second|sec)|the (?:goal|run|work)))*`
+const STOPPED = String.raw`(?: (?:now|here|there|please|for now|working|everything|it|on|a (?:moment|minute|second|sec)|(?:(?:the|this|that|all|any|all the) )?(?:goals?|run|work)|this|that))*`
+const APPROVAL = String.raw`(?:(?:my|our|the|your|an?|further|explicit) )*(?:go[- ]ahead|approval|ok(?:ay)?|sign[- ]off|confirmation|signal|permission|review|reply|answer)\b`
 
 /** Draft phrases, and words that take back an earlier order; `m`: a sentence can start on a new line. */
 const DRAFT = new RegExp(
   [
-    String.raw`\b(?:do not|don't|dont|never|not)\s+(?:yet\s+|(?:\w+\s+){0,3}to\s+)?(?:${RUN_VERB}|implement|delegate|proceed|continue|begin|go ahead|(?:create|set)(?: (?:a|the|any|this))?(?: new)? goal)\b`,
-    String.raw`(?:^|[.!?;] ?)(?:(?:please|ok(?:ay)?|actually|no|sorry|but|let's|(?:can|could|would|will) you)[,.!]? )*(?:(?:stop|wait|pause|hold|halt|cancel|abort)${STOPPED}(?=\W*$|[.,;!?])|(?:stop|wait|pause|hold) (?:for (?:me|my|our|approval|confirmation)|until)\b)`,
-    String.raw`\b(?:never ?mind|changed my mind|not now)\b`,
+    String.raw`\b(?:do not|don't|dont|never|not)\s+(?:yet\s+|(?:\w+\s+){0,3}to\s+)?(?:${RUN_VERB}|implement|delegate|proceed|continue|begin|go ahead|(?:create|set)(?: (?:a|the|any|this))?(?: new)? goals?)\b`,
+    String.raw`(?:^|[.!?;] ?)(?:(?:please|ok(?:ay)?|actually|no|sorry|but|let's|(?:can|could|would|will) you)[,.!]? )*(?:(?:stop|wait|pause|hold|halt|cancel|abort)${STOPPED}(?=\W*$|[.,;!?])|(?:stop and |please )*(?:stop|wait|pause|hold) (?:for (?:me\b|${APPROVAL})|until\b)|(?:don't|do not)\W*$)`,
+    String.raw`\b(?:never ?mind|not now)(?=\W*$|[.,;!?])|\bchanged my mind\b|\btake (?:that|it) back\b`,
     String.raw`\b(?:not yet|hold off|(?:back to|stay in) draft|draft (?:it|this|a goal|the goal|only|mode))\b`,
     String.raw`\b(?:just (?:plan|draft)|keep (?:planning|drafting))\b`,
   ].join('|'),
@@ -100,14 +101,19 @@ const RUN = new RegExp(
   'i',
 )
 const CONDITION = any(
-  'if|when|once|after|unless|until|till|before|whether|assuming|provided|providing|pending|in case|(?:as|so) (?:soon|long) as',
+  'if|when|once|after|unless|until|till|before|whether|assuming|provided|providing|pending|in case|(?:as|so) (?:soon|long) as|should (?:the|all|any|it|this|that|ci|tests?|checks?|i|we)',
   String.raw`subject to|contingent|condition(?:al|ally|ed)?|depend(?:s|ent|ing)|in the event|permitting|only(?! where)`,
 )
 const HEDGE = any(
   CONDITION,
   'should|maybe|or|but|only|not|never|no|wait|stop|hold|later|tomorrow|tonight|actually',
 )
-const SIGN_OFF = String.raw`\b(?:approv|confirm|sign(?:ed)?[- ]off|go[- ]ahead)`
+const SIGN_OFF = String.raw`\b(?:approv|confirm|permission|sign(?:ed)?[- ]off|go[- ]ahead|(?:my|our) (?:ok|signal|word|say-so))`
+/** "Let me know when you're done": a request for a report, not a condition. */
+const REPORT = new RegExp(
+  String.raw`\b(?:let me know|tell me|ping me|notify me|report(?: back)?|summarize|stop)(?: \w+)? (?:when|once|if) (?:you|it|everything|all)(?:'re|'s|'ve| are| is| have| get)?(?: \w+)? (?:done|finished|complete|stuck|blocked)\b`,
+  'gi',
+)
 const HEDGED_TASK = new RegExp(String.raw`\b${HEDGE}\b|n't\b|${SIGN_OFF}`, 'i')
 /** Later words that take the order back or put it off, or ask something straight after it. */
 const TAKEN_BACK = new RegExp(
@@ -125,11 +131,24 @@ export function inferMode(text: string): GoalMode | null {
   const order = RUN.exec(words)
   const end = order?.[0].length ?? 0
   const rest = words.slice(end).trim()
+  const { task, defined } = order?.groups ?? {}
+  // A task can run over several lines, and a later line can take the order back.
   if (DRAFT.test(rest) || DRAFT.test(lines.slice(end).trim())) return 'draft'
+  const [, ...laterLines] = task === undefined ? [] : lines.slice(0, end).split('\n')
+  if (DRAFT.test(laterLines.join('\n'))) return 'draft'
   if (order === null) return null
-  const { task, defined } = order.groups!
   if (task !== undefined && (defined === undefined || HEDGED_TASK.test(task))) return null
-  return TAKEN_BACK.test(rest) ? null : 'run'
+  return TAKEN_BACK.test(rest.replace(REPORT, 'report')) ? null : 'run'
+}
+
+/**
+ * The whole prompt is one run order from the closed list, with no open ending and
+ * nothing after it. Unlike `inferMode`, this cannot misread a condition.
+ */
+export function isPlainOrder(text: string): boolean {
+  const words = normalize(text).replace(/\s+/g, ' ').trim()
+  const order = RUN.exec(words)
+  return order !== null && order[0].length === words.length && order.groups!.task === undefined
 }
 
 const AUTHORITY: Array<[RegExp, string]> = [
