@@ -214,6 +214,39 @@ Done when:
         self.assertIn("bullet at line 2 is outside any section", goal["diagnostics"][0])
         self.assertIn("- It works.", goal["diagnostics"][0])
 
+    def test_text_lost_after_the_block_is_diagnosed_with_its_line(self) -> None:
+        blocked = "If blocked:\n- Stop and report.\n"
+        cases = {
+            "before a later section": (f"{CANONICAL_GOAL}\nKeep the API stable.\n\n{blocked}", "line 14"),
+            "inside the goal's fence": (f"```text\n{CANONICAL_GOAL}\n# Notes\nKeep it small.\n```\n", "line 15"),
+            "inner code block": (f"````md\n{CANONICAL_GOAL}```sh\npytest -q\n```\n{blocked}````\n", "line 14"),
+            "attached code block": (f"{CANONICAL_GOAL}```sh\npytest -q\n```\n\n{blocked}", "line 13"),
+        }
+        for name, (text, line) in cases.items():
+            with self.subTest(name):
+                [goal] = extract_goals_from_text(text)
+                [diagnostic] = goal["diagnostics"]
+                self.assertIn(f"text at {line} is outside the goal format", diagnostic)
+                rejected = text.splitlines()[int(line.split()[1]) - 1]
+                self.assertTrue(diagnostic.endswith(f"'{rejected}'"), diagnostic)
+                self.assertIn(rejected, goal["source_excerpt"])
+                self.assertNotIn(rejected, goal["raw_goal"])
+
+    def test_a_block_that_ended_normally_has_no_diagnostic(self) -> None:
+        cases = {
+            "conversation": f"{CANONICAL_GOAL}\nShall I start it?\n\n- Yes\n",
+            "markdown section": f"{CANONICAL_GOAL}\n## Brief\n\nVerification:\n- See above.\n",
+            "closing fence": f"```text\n{CANONICAL_GOAL}\n```\n\nVerification:\n- See above.\n",
+            "unrelated code block": f"{CANONICAL_GOAL}\nAnother example:\n\n```\nVerification:\n- x\n```\n",
+            "tilde fence": f"~~~\n{CANONICAL_GOAL}~~~\nVerification:\n- See above.\n",
+            "next goal": f"```\n{CANONICAL_GOAL}\n{CANONICAL_GOAL}```\n",
+        }
+        for name, text in cases.items():
+            with self.subTest(name):
+                for goal in extract_goals_from_text(text):
+                    self.assertEqual(goal["diagnostics"], [])
+                    self.assertEqual(goal["source_excerpt"].strip(), f"/goal {goal['raw_goal']}".strip())
+
     def test_file_diagnostics_name_the_file(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp) / "goal.md"

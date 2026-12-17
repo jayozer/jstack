@@ -143,6 +143,7 @@ Avoid multiple agents writing to the same checkout. Prefer one implementation ow
 - `scripts/validate_skills.py` — validate skill metadata and required sections.
 - `hooks/`, `types/` — the Claude Code mod (see [below](#claude-code-mod)); `MOD_SPEC.md` is its spec.
 - `scripts/gen_mod_fixtures.py` — write the mod's parity fixtures from the Python goal extractor.
+- `scripts/check_mod_types.py` — fail on TypeScript errors in the mod.
 - `GUIDE.md` — detailed authoring, lifecycle, delegation, and troubleshooting guidance.
 - `evals/` — simulated runtime traces, Guided/Autonomous conversation exercises, and optional `claude plugin eval` cases; see [evaluation coverage](evals/README.md).
 
@@ -217,8 +218,8 @@ establish an active goal. A model name never selects the host adapter.
 
 The plugin also carries a mod for Claude Code: interactive pieces that appear
 once `/goal-orchestrator:goal-orchestrator` runs in a session. Nothing shows
-before that. It was tested on Claude Code 2.1.288; the mod API is marked early
-access and may change between releases.
+before that. Its tests and type check pass on Claude Code 2.1.349; the mod API is
+marked early access and may change between releases.
 
 - **Band above the prompt.** Route, draft or run (marked "inferred" until your
   own words state it), the handover state, and the latest draft's size and lint
@@ -249,7 +250,14 @@ says a goal is active. Claude Code shows that itself, as described in the
 The mod never approves a tool call or changes the permission mode. Its lint
 follows [verification records](skills/goal-orchestrator/references/verification.md):
 missing sections, a body over 4,000 characters, and malformed `Command:`
-records are errors; a missing or bare `evidence` is a warning.
+records are errors; a missing or bare `evidence` is a warning. A goal that was cut
+off, for example at a `**If blocked:**` heading, is also an error: the Inspector
+shows the rejected line, and the mod does not put the shortened goal in the prompt
+or copy it.
+
+The mode changes to run only when your prompt opens with a plain order, such as "run
+it now" or "define and run this goal". It prefers draft on purpose and misses some
+real orders; **Authorize run** fills in one that works.
 
 To try a local copy in any project, start Claude Code there with the absolute
 path to this folder; a relative path resolves against the folder you start in:
@@ -262,7 +270,9 @@ claude --plugin-dir /path/to/jstack/goal-orchestrator
 If the marketplace version is also installed, disable it while you test
 (`/plugin disable goal-orchestrator@jstack`) so only one copy of the
 skill loads. Edits under `hooks/` reload while the session runs. Run the mod's tests with
-`claude plugin test ./goal-orchestrator`. After changing an example goal or
+`claude plugin test ./goal-orchestrator` and check its types with
+`python3 scripts/check_mod_types.py`; `claude plugin validate` alone exits 0 on
+TypeScript errors. After changing an example goal or
 `scripts/goal_parsing.py`, regenerate the parity fixtures with
 `python3 scripts/gen_mod_fixtures.py`.
 
@@ -309,7 +319,10 @@ python3 scripts/benchmark_goals.py /path/to/goal.md --test-commands --yes --cwd 
 ```
 
 Legacy prose extraction is retained as `legacy_command_suggestions` for migration.
-It never supplies executable checks, even with `--yes`. Backticked file names and
+It never supplies executable checks, even with `--yes`. Only a top-level bullet under
+a standalone `Verification:` heading can be a record. A `Command:` bullet that is
+nested, in another section or a code fence, or below a line that is neither a bullet
+nor indented under one is an error, and nothing in that goal runs. Backticked file names and
 prose such as "shows" or "passes" cannot authorize execution. Convert only intended
 commands to records, preserving the command and working directory; mark inspections
 and human criteria separately.

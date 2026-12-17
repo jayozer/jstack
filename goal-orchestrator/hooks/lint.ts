@@ -19,7 +19,8 @@ const SECTION_HEADINGS = new Set([
   'decisions needed:',
 ])
 const LEGACY_PREFIXES = ['done only when', 'constraints:', 'verification:', 'stop after']
-const BULLET_RE = /^(?:[-*+] |\d+\. )/
+const BLOCK_ENDS = ['```', '~~~', '#', '<!--']
+const BULLET_RE = /^(?:[-*+] |[0-9]+\. )/
 const COMMAND_FIELDS = new Set(['command', 'cwd', 'expected_exit', 'evidence'])
 const BARE_EVIDENCE = new Set(['stdout', 'output', 'passes', 'full output', 'clean output'])
 // The authoring placeholders benchmark_goals.py reserves: [TEST COMMAND], <command>.
@@ -33,6 +34,7 @@ export type GoalBlock = {
   chars: number
   startLine: number
   endLine: number
+  /** What the parser had to leave out or could not place, with its line; empty for a clean goal. */
   diagnostics: string[]
 }
 
@@ -48,7 +50,18 @@ const isBullet = (line: string) => BULLET_RE.test(line)
 
 const stripBullet = (line: string) => line.replace(BULLET_RE, '')
 
+/** A bullet that lintCheck reads as a Command record. */
+const isCommand = (line: string) => isBullet(line) && stripBullet(line).trim().toLowerCase().startsWith('command:')
+
 const isHeading = (line: string) => SECTION_HEADINGS.has(line.toLowerCase())
+
+/** `/goal` or `/goal ...`, not a path such as `/goals/x`. */
+const startsGoal = (line: string) => line === '/goal' || line.startsWith('/goal ')
+
+const endsBlock = (line: string) => startsGoal(line) || BLOCK_ENDS.some(prefix => line.startsWith(prefix))
+
+/** `If blocked: stop.` on one line. */
+const isInlineSection = (line: string) => [...SECTION_HEADINGS].some(heading => line.toLowerCase().startsWith(`${heading} `))
 
 const hasLegacyPrefix = (lower: string) => LEGACY_PREFIXES.some(prefix => lower.startsWith(prefix))
 
@@ -68,9 +81,7 @@ function isPlainProse(line: string): boolean {
   if (!line) return false
   const lower = line.toLowerCase()
   return !(
-    line.startsWith('```') ||
-    line.startsWith('#') ||
-    line.startsWith('/goal') ||
+    endsBlock(line) ||
     isBullet(line) ||
     SECTION_HEADINGS.has(lower) ||
     hasLegacyPrefix(lower) ||
@@ -93,6 +104,48 @@ function splitKeepEnds(text: string): string[] {
   return out
 }
 
+/** The code fence still open after `line`, or null outside one. */
+function fenceAfter(fence: string | null, line: string): string | null {
+  const match = /^(`{3,}(?!.*`)|~{3,})(.*)$/s.exec(line)
+  if (match === null) return fence
+  if (fence === null) return match[1]!
+  return match[1]!.startsWith(fence) && !match[2]!.trim() ? null : fence
+}
+
+/** How far a section's bullets may sit from its heading; four spaces is a code block. */
+const BULLET_INDENTS = ['', ' ', '  ', '   ']
+
+/**
+ * Index of the first Command bullet in a goal that is not plainly a check, or -1.
+ * Stricter than the block finder on purpose; see _misplaced_command in
+ * scripts/goal_parsing.py.
+ */
+function misplacedCommand(lines: string[]): number {
+  const margin = lines[0]!.slice(0, lines[0]!.length - lines[0]!.trimStart().length)
+  const sections: string[] = []
+  let isPlain = true
+  let bulletMargin: string | null = null
+  return lines.findIndex(raw => {
+    const line = raw.trim()
+    const indent = raw.slice(0, raw.length - raw.trimStart().length)
+    if (isHeading(line) && indent === margin) {
+      sections.push(line.toLowerCase())
+      bulletMargin = null
+    } else if (line && sections.length > 0) {
+      if (bulletMargin === null && isBullet(line) && BULLET_INDENTS.some(extra => indent === margin + extra)) {
+        bulletMargin = indent
+      }
+      const isWrapped =
+        bulletMargin !== null && (raw.startsWith(`${bulletMargin}  `) || raw.startsWith(`${bulletMargin}\t`))
+      if (indent === bulletMargin ? !isBullet(line) : isHeading(line) || !isWrapped) isPlain = false
+    }
+    // In the goal's first Verification section, with none after it yet.
+    const isCheck =
+      isPlain && indent === bulletMargin && sections.length > 0 && sections.indexOf('verification:') === sections.length - 1
+    return isCommand(line) && !isCheck
+  })
+}
+
 /** Code points, as Python's len(). */
 const countChars = (text: string) => [...text].length
 
@@ -100,13 +153,22 @@ export function findGoalBlocks(text: string): GoalBlock[] {
   const original = splitKeepEnds(text)
   const lines = original.map(line => line.replace(/(?:\r\n|\r|\n)$/, ''))
   const records: GoalBlock[] = []
+  let fence: string | null = null
   let i = 0
+  let isInComment = false
 
   while (i < lines.length) {
     const stripped = lines[i]!.trim()
+    // A goal that is commented out is not offered.
+    if (isInComment || (fence === null && stripped.startsWith('<!--'))) {
+      isInComment = !stripped.includes('-->')
+      i += 1
+      continue
+    }
     const rest = stripped.startsWith('/goal ') ? stripped.slice('/goal '.length).trim() : ''
     const firstWord = rest ? rest.split(/\s+/)[0]! : ''
     if (!rest || CLAUDE_SUBCOMMANDS.has(firstWord)) {
+      fence = fenceAfter(fence, stripped)
       i += 1
       continue
     }
@@ -129,7 +191,7 @@ export function findGoalBlocks(text: string): GoalBlock[] {
         )
         break
       }
-      if (line.startsWith('```') || line.startsWith('#') || line.startsWith('/goal')) break
+      if (endsBlock(line)) break
 
       if (!line) {
         const next = nextNonEmpty(lines, i + 1)
@@ -150,7 +212,7 @@ export function findGoalBlocks(text: string): GoalBlock[] {
           diagnostics.push(
             ended(
               `indented continuation at line ${next + 1} after a blank line is unsupported; ` +
-                'keep the item together or use another bullet',
+                `keep the item together or use another bullet: '${following}'`,
             ),
           )
         }
@@ -179,8 +241,8 @@ export function findGoalBlocks(text: string): GoalBlock[] {
       // A wrapped line inside a structured section joins the bullet above it.
       const last = block[block.length - 1]!
       if (section !== null && isBullet(last)) {
-        if (section === 'verification' && stripBullet(last).toLowerCase().startsWith('command:')) {
-          diagnostics.push(`Command record must occupy one line; continuation at line ${i + 1}`)
+        if (section === 'verification' && isCommand(last)) {
+          diagnostics.push(`Command record must occupy one line; continuation at line ${i + 1}: '${line}'`)
           break
         }
         block[block.length - 1] = `${last} ${line}`
@@ -209,6 +271,46 @@ export function findGoalBlocks(text: string): GoalBlock[] {
         diagnostics.push(ended(`bullet at line ${i + 1} is outside any section: '${line}'`))
       }
       break
+    }
+
+    // Text left inside the goal's own fence was part of the goal. After an
+    // unfenced goal, prose is ordinary conversation; but once a section is open,
+    // a code block or 'If blocked: ...' line right after it, or a later section
+    // heading, was not. The tail ends at the next goal and at the goal's closing
+    // fence or, for an unfenced goal, the next markdown heading.
+    let rejected: number | null = null
+    let isLost = false
+    let openFence = fence
+    for (let cursor = end + 1; cursor < lines.length; cursor += 1) {
+      const following = lines[cursor]!.trim()
+      const wasOpen = openFence !== null
+      openFence = fenceAfter(openFence, following)
+      const isSection = isHeading(following) || isSectionLike(following)
+      if (startsGoal(following) || (fence !== null && openFence === null)) break
+      if (!wasOpen && following.startsWith('#') && !isSection) break
+      if (following && rejected === null) {
+        rejected = cursor
+        isLost =
+          fence !== null ||
+          (section !== null && (openFence !== null || isInlineSection(following))) ||
+          (following.startsWith('<!--') && cursor === end + 1)
+      }
+      isLost ||= section !== null && !wasOpen && isSection
+    }
+    if (diagnostics.length === 0 && isLost && rejected !== null) {
+      diagnostics.push(
+        ended(
+          `text at line ${rejected + 1} is outside the goal format; ` +
+            `put it in a bullet under a section heading: '${lines[rejected]!.trim()}'`,
+        ),
+      )
+    }
+    const misplaced = diagnostics.length === 0 ? misplacedCommand(lines.slice(start, end + 1)) : -1
+    if (misplaced !== -1) {
+      diagnostics.push(
+        `Command record at line ${start + misplaced + 1} is not plainly a bullet of the goal's 'Verification:' section, ` +
+          `so no check runs; move examples out and indent wrapped lines: '${lines[start + misplaced]!.trim()}'`,
+      )
     }
 
     const firstRaw = original[start]!.replace(/^\s+/, '').slice('/goal '.length)
@@ -272,7 +374,7 @@ type CheckLint = { kind: GoalCheck['kind']; label: string; findings: Array<[Goal
 
 function lintCheck(item: string): CheckLint {
   const colon = item.indexOf(':')
-  const kind = colon === -1 ? 'prose' : item.slice(0, colon).trim().toLowerCase()
+  const kind = colon === -1 ? 'prose' : item.slice(0, colon).toLowerCase()
   const body = colon === -1 ? '' : item.slice(colon + 1).trim()
 
   if (kind !== 'command') {
@@ -363,7 +465,7 @@ export function lintGoal(goal: GoalBlock): GoalLint {
   if (!sections.constraints) add('error', 'missing Constraints:')
   if (!sections.verification) add('error', 'missing Verification:')
   if (!sections.ifBlocked) add('note', 'no If blocked: section (optional)')
-  for (const diagnostic of goal.diagnostics) add('warning', diagnostic)
+  for (const diagnostic of goal.diagnostics) add('error', diagnostic)
 
   const checks: GoalCheck[] = sectionItems(goal.block, 'verification').map((item, at) => {
     const index = at + 1

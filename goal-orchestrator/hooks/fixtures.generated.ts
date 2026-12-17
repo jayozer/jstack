@@ -6,6 +6,8 @@ export type GoalFixture = {
   text: string
   /** Python's raw_character_count for each block, in order. */
   counts: number[]
+  /** Python's diagnostics for each block: the text a cut-off goal lost. */
+  diagnostics: string[][]
 }
 
 export const GOAL_FIXTURES: GoalFixture[] = [
@@ -13,30 +15,333 @@ export const GOAL_FIXTURES: GoalFixture[] = [
     source: "examples/goal-templates/bug-fix.md",
     text: "# Bug Fix Goal Template\n\n## When to Use This Template\n\nUse this template when fixing a specific bug with reproducible steps and clear expected behavior.\n\n## Brief Template\n\n```\nBuild or deliver [BUG FIX] in [PROJECT/REPO].\nIt should include [ROOT CAUSE ANALYSIS], with [FIX IMPLEMENTATION] and [REGRESSION PREVENTION].\nMake it meet [QUALITY BAR], using [MINIMAL CHANGE PRINCIPLE], [TESTING REQUIREMENTS], and [VERIFICATION STEPS].\nOutput as [ARTIFACT OR FORMAT].\n```\n\n## Example Brief\n\n```\nBuild or deliver fix for memory leak in image processing module in the web application.\nIt should include identification of the unclosed file handles, with proper resource cleanup and added monitoring.\nMake it meet production stability standards, using minimal changes to existing code, comprehensive edge case testing, and memory profiling verification.\nOutput as code changes with test cases and performance benchmarks.\n```\n\n## Goal Condition Template\n\n```\n/goal Fix [BUG DESCRIPTION] without introducing regressions.\n\nDone when:\n- The bug's original reproduction no longer fails.\n- A deterministic regression test covers the failure.\n\nConstraints:\n- Make minimal changes and do not modify unrelated code.\n\nVerification:\n- `[VERIFICATION COMMAND]` exits 0; show the command's output.\n- The final diff contains no unrelated changes; show `git diff --stat`.\n\nIf blocked:\n- Report what was tried and what would unblock progress, then stop.\n```\n\n## Example Goal Condition\n\n```\n/goal Fix memory leak in image processing module when processing large files.\n\nDone when:\n- Large-file processing closes every opened resource.\n- A regression test proves repeated processing does not leak handles.\n\nConstraints:\n- Make minimal changes and do not modify unrelated modules.\n\nVerification:\n- `pytest -q tests/test_image_processing.py` exits 0; show the passing test count.\n- The original reproduction and final diff are reviewed; show the reproduction output and `git diff --stat`.\n\nIf blocked:\n- If the leak persists after two profiling passes, report the profiler output and ask before upgrading the image library.\n```\n\n## Verification Methods\n\n- **Reproduce bug first:** Run steps to confirm bug exists\n- **Run test suite:** Ensure fix doesn't break existing functionality\n- **Run specific test:** Test the exact bug scenario\n- **Manual verification:** Follow reproduction steps to confirm fix\n\n## Common Constraints\n\n- Make minimal changes (single-responsibility principle)\n- Do not modify unrelated code\n- Add regression test for this specific bug\n- Do not change API contracts\n- Follow existing error handling patterns\n- Document the fix in comments/changelog\n\n## Pre-Flight Checklist\n\n- [ ] Bug is reproducible with clear steps\n- [ ] Root cause is understood\n- [ ] Expected behavior is defined\n- [ ] Test suite passes before fix\n- [ ] Regression test can be added\n- [ ] Goal body is within 4,000 characters\n- [ ] Commit, push, deployment, and publication authority are explicit\n\n## Subgoal Splitting Pattern\n\nFor complex bugs, consider splitting into:\n\n1. **Reproduction** - Create minimal reproducible test case\n2. **Root cause analysis** - Identify where bug originates\n3. **Fix implementation** - Apply minimal fix\n4. **Regression testing** - Add test case\n5. **Verification** - Confirm fix works and doesn't break others\n6. **Documentation** - Update comments/docs if needed\n\n## Recovery from Stuck Goals\n\nIf the goal loops without progress:\n\n1. Verify the bug is actually reproducible in current environment\n2. Check if test suite has flaky tests\n3. Break into supervised orchestration with manual investigation\n4. Use `/goal edit`, `/goal pause`, or `/goal clear` if the user wants to revise or stop it\n\n## Minimal Change Principle\n\nWhen fixing bugs:\n- Change only what's necessary\n- Prefer fixing over rewriting\n- Maintain existing patterns\n- Add tests before fixing (TDD approach)\n- Document why the fix works\n",
     counts: [473, 623],
+    diagnostics: [[], []],
   },
   {
     source: "examples/goal-templates/documentation.md",
     text: "# Documentation Goal Template\n\n## When to Use This Template\n\nUse this template when creating or updating documentation for code, APIs, or features.\n\n## Brief Template\n\n```\nBuild or deliver [DOCUMENTATION TYPE] for [SUBJECT].\nIt should include [CONTENT SECTIONS], with [EXAMPLES] and [DIAGRAMS/SCREENSHOTS].\nMake it meet [CLARITY/COMPLETENESS BAR], using [DOCUMENTATION FORMAT], [STYLE GUIDE], and [AUDIENCE CONSIDERATIONS].\nOutput as [ARTIFACT OR FORMAT].\n```\n\n## Example Brief\n\n```\nBuild or deliver API documentation for user authentication endpoints.\nIt should include endpoint descriptions, request/response schemas, authentication requirements, error codes, and usage examples.\nMake it meet OpenAPI 3.0 standards with clear explanations for developers, using Markdown with code examples and curl commands.\nOutput as API documentation files with OpenAPI specification.\n```\n\n## Goal Condition Template\n\n```\n/goal Create [DOCUMENTATION TYPE] for [SUBJECT] with all required sections.\n\nDone when:\n- Every required topic and example is present and accurate.\n- The documentation matches the current implementation.\n\nConstraints:\n- Follow the existing documentation style and formatting.\n\nVerification:\n- `[LINTING/VALIDATION COMMAND]` exits 0; show the linter output.\n- The review checklist is complete; show the completed checklist.\n\nIf blocked:\n- Report what was tried and what would unblock progress, then stop.\n```\n\n## Example Goal Condition\n\n```\n/goal Create API documentation for authentication endpoints with OpenAPI 3.0 specification.\n\nDone when:\n- Every authentication endpoint has schemas, errors, and a curl example.\n- The specification matches the implemented routes.\n\nConstraints:\n- Follow the existing API documentation style and OpenAPI 3.0 formatting.\n\nVerification:\n- `spectral lint openapi.yaml` exits 0; show the lint output.\n- The endpoint review checklist is complete; show the completed checklist.\n\nIf blocked:\n- If an endpoint's behavior cannot be confirmed from the code, report which endpoint and ask the API owner before documenting it.\n```\n\n## Verification Methods\n\n- **Linting:** `spectral lint`, `markdownlint`, `vale`\n- **Link checking:** `markdown-link-check`\n- **Spelling:** `cspell`, `aspell`\n- **Manual review:** Checklist completion\n- **Build verification:** Documentation builds successfully\n\n## Documentation Types\n\n- **API documentation:** Endpoints, schemas, examples\n- **User guides:** How-to guides, tutorials\n- **Developer docs:** Architecture, contribution guidelines\n- **README:** Project overview, quick start\n- **Changelog:** Version history, changes\n- **Code comments:** Inline documentation\n\n## Common Constraints\n\n- Follow existing documentation style guide\n- Include working code examples\n- Use proper formatting (Markdown, reStructuredText)\n- Keep language clear and concise\n- Target the right audience level\n- Include diagrams for complex concepts\n- Update table of contents/indices\n\n## Pre-Flight Checklist\n\n- [ ] Documentation type is clearly defined\n- [ ] Target audience is identified\n- [ ] Style guide exists or is defined\n- [ ] Examples can be tested/verified\n- [ ] Diagrams/screenshots can be created\n- [ ] Goal body is within 4,000 characters\n- [ ] Publication authority is explicit\n\n## Subgoal Splitting Pattern\n\nFor large documentation projects, consider splitting into:\n\n1. **Outline/structure** - Create table of contents\n2. **Core content** - Write main sections\n3. **Examples** - Create code examples and tutorials\n4. **Diagrams** - Create visual aids\n5. **Review** - Proofread and validate\n6. **Formatting** - Apply style guide consistently\n\n## Documentation Quality Checklist\n\n- [ ] All sections from outline are present\n- [ ] Code examples are tested and work\n- [ ] Links are valid and not broken\n- [ ] Spelling and grammar are correct\n- [ ] Formatting is consistent\n- [ ] Diagrams are clear and labeled\n- [ ] Audience level is appropriate\n- [ ] Technical accuracy is verified\n\n## Recovery from Stuck Goals\n\nIf the goal loops without progress:\n\n1. Verify the scope is realistic for time budget\n2. Check if examples can be tested/verified\n3. Break into supervised orchestration by section\n4. Ask the user to edit, pause, or clear the goal before restarting with smaller scope\n",
     counts: [497, 605],
+    diagnostics: [[], []],
   },
   {
     source: "examples/goal-templates/feature-build.md",
     text: "# Feature Build Goal Template\n\n## When to Use This Template\n\nUse this template when building a new software feature with clear acceptance criteria and testable behavior.\n\n## Brief Template\n\n```\nBuild or deliver [FEATURE NAME] in [PROJECT/REPO].\nIt should include [CORE FUNCTIONALITY], with [BEHAVIOR/INTERACTION DETAILS].\nMake it meet [QUALITY BAR], using [TECHNICAL CONSTRAINTS], [INTEGRATION REQUIREMENTS], and [FINISHING TOUCHES].\nOutput as [ARTIFACT OR FORMAT].\n```\n\n## Example Brief\n\n```\nBuild or deliver user authentication system in the web application.\nIt should include login, signup, password reset, and session management, with JWT tokens and secure cookie handling.\nMake it meet OWASP security standards, using existing user model, PostgreSQL database, and Express.js framework.\nOutput as code changes with migration files and API documentation.\n```\n\n## Goal Condition Template\n\n```\n/goal Implement [FEATURE NAME] with all acceptance criteria met.\n\nDone when:\n- Every stated behavior and acceptance criterion works.\n- Focused regression coverage protects the new behavior.\n\nConstraints:\n- Do not modify [PROTECTED FILES/DIRS] or add dependencies without explicit justification.\n- Follow existing architecture and code style.\n\nVerification:\n- `[VERIFICATION COMMAND]` exits 0; show the command's output.\n- The requested behavior and final diff are reviewed directly; show the behavior demonstration and `git diff --stat`.\n\nIf blocked:\n- Report what was tried and what would unblock progress, then stop.\n```\n\n## Example Goal Condition\n\n```\n/goal Implement user authentication system with login, signup, password reset, and session management.\n\nDone when:\n- Login, signup, password reset, and session management satisfy the documented API behavior.\n- Focused tests cover success, validation, authorization, and expiry cases.\n\nConstraints:\n- Do not edit existing migration files or add packages without explicit justification.\n- Follow existing Express.js middleware patterns.\n\nVerification:\n- `npm test` exits 0 with all authentication tests passing; show the test summary line.\n- The API behavior and final diff are reviewed directly; show the API response and `git diff --stat`.\n\nIf blocked:\n- If session management conflicts with the existing user model, report the conflict and ask before changing the schema.\n```\n\n## Verification Methods\n\nChoose based on your tech stack:\n\n- **Node.js/JavaScript:** `npm test` or `yarn test`\n- **Python:** `pytest -q` or `python -m pytest`\n- **Ruby:** `bundle exec rspec`\n- **Go:** `go test ./...`\n- **Rust:** `cargo test`\n- **Java:** `mvn test` or `gradle test`\n\n## Common Constraints\n\n- Do not modify existing migration files\n- Do not break existing API contracts\n- Do not add new dependencies without justification\n- Follow existing code style and patterns\n- Maintain backward compatibility\n- Do not modify configuration files in production/\n\n## Pre-Flight Checklist\n\n- [ ] Workspace, sandbox, and approval boundaries are understood\n- [ ] Test suite exists and passes baseline\n- [ ] Database migrations are reversible\n- [ ] Feature has clear acceptance criteria\n- [ ] Goal body is within 4,000 characters\n- [ ] Commit, push, deployment, and publication authority are explicit\n\n## Subgoal Splitting Pattern\n\nFor complex features, consider splitting into:\n\n1. **Database layer** - Schema, migrations, models\n2. **API layer** - Endpoints, validation, error handling\n3. **Business logic** - Core feature implementation\n4. **Integration** - Connecting layers together\n5. **Testing** - Unit tests, integration tests\n6. **Documentation** - API docs, usage examples\n\n## Recovery from Stuck Goals\n\nIf the goal repeats progress without resolving the objective:\n\n1. Check if verification command is actually running\n2. Verify test suite is not flaky\n3. Break into smaller subgoals using supervised orchestration\n4. Ask the user to edit, pause, or clear the goal before restarting with tighter constraints\n",
     counts: [612, 766],
+    diagnostics: [[], []],
   },
   {
     source: "examples/goal-templates/refactor.md",
     text: "# Refactor Goal Template\n\n## When to Use This Template\n\nUse this template when refactoring existing code to improve quality, maintainability, or performance while preserving behavior.\n\n## Brief Template\n\n```\nBuild or deliver [REFACTORING TYPE] for [MODULE/CODEBASE].\nIt should include [SPECIFIC IMPROVEMENTS], with [BEHAVIOR PRESERVATION] and [TEST COVERAGE].\nMake it meet [CODE QUALITY BAR], using [REFACTORING PATTERNS], [SAFETY CHECKS], and [PERFORMANCE TARGETS].\nOutput as [ARTIFACT OR FORMAT].\n```\n\n## Example Brief\n\n```\nBuild or deliver code quality improvements for the payment processing module.\nIt should include extracting duplicate logic into reusable functions, improving error handling, and adding type hints.\nMake it meet production code quality standards with zero behavior changes, using extract method, replace conditional with polymorphism, and comprehensive test coverage.\nOutput as refactored code with passing tests and performance benchmarks.\n```\n\n## Goal Condition Template\n\n```\n/goal Refactor [MODULE] with [IMPROVEMENTS] while preserving all behavior.\n\nDone when:\n- The intended structure is simpler without changing observable behavior.\n- Existing and focused regression tests pass.\n\nConstraints:\n- Do not change external API contracts.\n- Keep changes inside [MODULE].\n\nVerification:\n- `[TEST SUITE]` exits 0 and `[LINTER]` passes; show the test summary line and the lint output.\n- `[PERFORMANCE BENCHMARK]` shows no regression; show the benchmark output.\n- The final diff is reviewed for behavior changes; show `git diff --stat`.\n\nIf blocked:\n- Report what was tried and what would unblock progress, then stop.\n```\n\n## Example Goal Condition\n\n```\n/goal Refactor payment processing module with extracted functions and improved error handling while preserving all behavior.\n\nDone when:\n- Duplicate payment logic is extracted and error handling is clearer.\n- All existing payment behavior and API contracts remain unchanged.\n\nConstraints:\n- Do not change payment API contracts or unrelated modules.\n\nVerification:\n- `pytest -q` exits 0 and `ruff check .` passes; show the test summary line and the lint output.\n- The performance benchmark shows no regression; show the benchmark output.\n- The final diff is reviewed for behavior changes; show `git diff --stat`.\n\nIf blocked:\n- If a behavior change appears necessary to simplify the code, report it and ask before proceeding.\n```\n\n## Verification Methods\n\n- **Test suite:** Ensure all existing tests pass\n- **Behavior verification:** Run integration tests\n- **Linting:** `ruff check .`, `eslint`, `golint`\n- **Type checking:** `mypy`, `tsc`, `gotype`\n- **Performance:** Benchmark before/after\n- **Manual testing:** Verify key workflows still work\n\n## Refactoring Types\n\n- **Extract method/function:** Break down large functions\n- **Extract class/module:** Organize related code\n- **Replace conditional with polymorphism:** Eliminate complex conditionals\n- **Introduce parameter object:** Reduce parameter lists\n- **Remove duplication:** DRY principle\n- **Improve naming:** Better variable/function names\n- **Add type hints:** Improve type safety\n- **Optimize performance:** Improve algorithms/data structures\n\n## Common Constraints\n\n- Do not change external API contracts\n- All existing tests must pass\n- Add tests for new/refactored code\n- Follow existing code style\n- Maintain backward compatibility\n- Document non-obvious changes\n- No performance regressions\n\n## Pre-Flight Checklist\n\n- [ ] Current code has test coverage\n- [ ] Baseline performance is measured\n- [ ] Refactoring scope is clearly defined\n- [ ] API contracts are identified\n- [ ] Safety checks are in place\n- [ ] Goal body is within 4,000 characters\n- [ ] Commit, push, and publication authority are explicit\n\n## Subgoal Splitting Pattern\n\nFor large refactoring, consider splitting into:\n\n1. **Baseline measurement** - Record current test results and performance\n2. **Incremental refactoring** - Small, testable changes\n3. **Test addition** - Add tests for new code\n4. **Verification** - Run tests after each change\n5. **Performance check** - Compare against baseline\n6. **Documentation** - Update comments/docs\n\n## Refactoring Safety Checklist\n\n- [ ] All tests pass before starting\n- [ ] Test coverage is sufficient\n- [ ] Changes are made incrementally\n- [ ] Each change is tested immediately\n- [ ] API contracts are preserved\n- [ ] Performance is not degraded\n- [ ] Code review is done (if team workflow)\n\n## Recovery from Stuck Goals\n\nIf the goal loops without progress:\n\n1. Verify test coverage is adequate for the changes\n2. Check if refactoring scope is too large\n3. Break into supervised orchestration with smaller changes\n4. Ask the user to edit, pause, or clear the goal before restarting with more focused scope\n5. Consider reverting and trying a different approach\n\n## Refactoring Principles\n\n- **Two hats:** Separate \"adding functionality\" from \"refactoring\"\n- **Small steps:** Make tiny, verifiable changes\n- **Test constantly:** Run tests after every change\n- **Preserve behavior:** Refactoring should not change what code does\n- **Improve design:** Make code easier to understand and modify\n",
     counts: [629, 718],
+    diagnostics: [[], []],
   },
   {
     source: "examples/goal-templates/test-suite.md",
     text: "# Test Suite Goal Template\n\n## When to Use This Template\n\nUse this template when creating or expanding test coverage for existing code.\n\n## Brief Template\n\n```\nBuild or deliver [TEST COVERAGE] for [MODULE/FEATURE].\nIt should include [TEST TYPES], with [COVERAGE TARGETS] and [TEST QUALITY STANDARDS].\nMake it meet [RELIABILITY BAR], using [TESTING FRAMEWORK], [MOCKING STRATEGY], and [CI INTEGRATION].\nOutput as [ARTIFACT OR FORMAT].\n```\n\n## Example Brief\n\n```\nBuild or deliver comprehensive test suite for user authentication module.\nIt should include unit tests for all functions, integration tests for API endpoints, and edge case tests for error scenarios.\nMake it meet 80% code coverage with all critical paths covered, using Jest, mocking external services, and GitHub Actions integration.\nOutput as test files with coverage report and CI configuration.\n```\n\n## Goal Condition Template\n\n```\n/goal Create test suite for [MODULE] with [COVERAGE TARGET] coverage.\n\nDone when:\n- Critical behavior, failure paths, and edge cases have deterministic coverage.\n- Coverage reaches [COVERAGE TARGET] without weakening existing tests.\n\nConstraints:\n- Do not modify production code.\n- Use existing test patterns and mock external dependencies.\n\nVerification:\n- `[COVERAGE COMMAND]` shows [TARGET]% coverage; show the coverage total.\n- `[TEST COMMAND]` exits 0; show the test summary line.\n\nIf blocked:\n- Report what was tried and what would unblock progress, then stop.\n```\n\n## Example Goal Condition\n\n```\n/goal Create test suite for authentication module with 80% code coverage.\n\nDone when:\n- Authentication success, validation, authorization, expiry, and error paths are covered.\n- Coverage reaches at least 80% without weakening existing assertions.\n\nConstraints:\n- Do not modify production code.\n- Use existing Jest patterns and mock the database and external APIs.\n\nVerification:\n- `npm run coverage` shows at least 80% coverage; show the coverage total.\n- `npm test` exits 0; show the test summary line.\n\nIf blocked:\n- If coverage cannot reach 80% without weakening assertions, report the gap and ask whether to lower the target.\n```\n\n## Verification Methods\n\n- **Run tests:** `npm test`, `pytest`, `go test ./...`\n- **Check coverage:** `npm run coverage`, `pytest --cov`, `go test -cover`\n- **Check specific coverage:** `pytest --cov=module tests/`\n- **CI verification:** Ensure tests pass in CI environment\n\n## Coverage Targets by Module Type\n\n- **Critical business logic:** 90%+ coverage\n- **API endpoints:** 80%+ coverage\n- **Utility functions:** 95%+ coverage\n- **Configuration:** 70%+ coverage\n- **UI components:** 60%+ coverage (visual testing separate)\n\n## Common Constraints\n\n- Do not modify production code (unless fixing bugs found)\n- Use existing test patterns and framework\n- Mock external dependencies (database, APIs, file system)\n- Write descriptive test names\n- Test both happy path and error cases\n- Include edge cases and boundary conditions\n\n## Pre-Flight Checklist\n\n- [ ] Module to test is clearly identified\n- [ ] Testing framework is already set up\n- [ ] Coverage tool is configured\n- [ ] Mocking strategy is defined\n- [ ] Coverage target is realistic\n- [ ] Goal body is within 4,000 characters\n- [ ] Commit, push, and publication authority are explicit\n\n## Subgoal Splitting Pattern\n\nFor large modules, consider splitting into:\n\n1. **Unit tests** - Test individual functions/methods\n2. **Integration tests** - Test component interactions\n3. **Edge case tests** - Test boundary conditions\n4. **Error handling tests** - Test error scenarios\n5. **Performance tests** - Test performance characteristics\n6. **Setup/teardown** - Test configuration and cleanup\n\n## Test Quality Standards\n\n- **Descriptive names:** `test_userLogin_withValidCredentials_returnsToken`\n- **Arrange-Act-Assert:** Clear test structure\n- **Independence:** Tests don't depend on each other\n- **Fast:** Unit tests should run in milliseconds\n- **Deterministic:** Same result every time\n- **Maintainable:** Easy to understand and modify\n\n## Recovery from Stuck Goals\n\nIf the goal loops without progress:\n\n1. Check if coverage target is realistic for the module\n2. Verify mocking strategy is working correctly\n3. Break into supervised orchestration by test type\n4. Ask the user to edit, pause, or clear the goal before changing the coverage target\n",
     counts: [560, 623],
+    diagnostics: [[], []],
   },
   {
     source: "examples/verification-goal.md",
     text: "# Goal with explicit executable and manual checks\n\nUse this pattern from the target project. Replace the paths and checks with those\nactually discovered in that project. Preview with `--test-commands`; execute only\nthe intended records with `--test-commands --yes --cwd /path/to/project`.\n\n```text\n/goal Correct addition in src/calc.py and document the result without changing the public function signature.\n\nDone when:\n- Addition returns the correct result for the existing passing and failing test cases.\n- The README accurately describes how to run those tests.\n\nConstraints:\n- Preserve unrelated changes; do not commit, push, or publish.\n\nVerification:\n- Command: {\"command\": \"python3 -m unittest discover -s tests\", \"cwd\": \".\", \"expected_exit\": 0, \"evidence\": \"show the test count and OK summary\"}\n- File: Inspect README.md and cite the test invocation.\n- Manual: Compare the diff with the two acceptance criteria; record why each is met.\n\nIf blocked:\n- Report attempts, failing output, remaining criteria, and the input needed to proceed.\n```\n\nEven after the executable check passes, the helper returns `MANUAL` for this\nexample's file/diff criteria. It cannot observe reviews performed outside the\nhelper. The coordinator records those reviews separately and requires their\nevidence before native completion.\n",
     counts: [740],
+    diagnostics: [[]],
+  },
+]
+
+export const EDGE_FIXTURES: GoalFixture[] = [
+  {
+    source: "bold heading",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n\n**If blocked:**\n- Stop and report.\n",
+    counts: [148],
+    diagnostics: [["Goal block ended at line 10: section heading at line 12 is not in the plain 'Done when:' form: '**If blocked:**'"]],
+  },
+  {
+    source: "markdown heading, no blank line",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n### If blocked\n- Stop and report.\n",
+    counts: [148],
+    diagnostics: [["Goal block ended at line 10: section heading at line 11 is not in the plain 'Done when:' form: '### If blocked'"]],
+  },
+  {
+    source: "prose before a later section",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n\nKeep the API stable.\n\nIf blocked:\n- Stop and report.\n",
+    counts: [148],
+    diagnostics: [["Goal block ended at line 10: text at line 12 is outside the goal format; put it in a bullet under a section heading: 'Keep the API stable.'"]],
+  },
+  {
+    source: "prose left inside the fence",
+    text: "```text\n/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n\nKeep the API stable.\n```\n",
+    counts: [148],
+    diagnostics: [["Goal block ended at line 11: text at line 13 is outside the goal format; put it in a bullet under a section heading: 'Keep the API stable.'"]],
+  },
+  {
+    source: "markdown heading inside the fence",
+    text: "````\n/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n\n# Notes\nKeep the API stable.\n````\n",
+    counts: [148],
+    diagnostics: [["Goal block ended at line 11: text at line 13 is outside the goal format; put it in a bullet under a section heading: '# Notes'"]],
+  },
+  {
+    source: "inner code block in a longer fence",
+    text: "````md\n/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Manual: Read the docs.\n```sh\npytest -q\n```\nIf blocked:\n- Stop and report.\n````\n",
+    counts: [108],
+    diagnostics: [["Goal block ended at line 11: text at line 12 is outside the goal format; put it in a bullet under a section heading: '```sh'"]],
+  },
+  {
+    source: "inner code block in a tilde fence",
+    text: "~~~\n/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Manual: Read the docs.\n```sh\npytest -q\n```\nIf blocked:\n- Stop and report.\n~~~\n",
+    counts: [108],
+    diagnostics: [["Goal block ended at line 11: text at line 12 is outside the goal format; put it in a bullet under a section heading: '```sh'"]],
+  },
+  {
+    source: "goal in a nested fence",
+    text: "````md\nUse this:\n\n```text\n/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n```\n````\nShall I start it?\n",
+    counts: [148],
+    diagnostics: [["Goal block ended at line 14: text at line 15 is outside the goal format; put it in a bullet under a section heading: '```'"]],
+  },
+  {
+    source: "code block attached to an unfenced goal",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Run this:\n```sh\npytest -q\n```\n\nIf blocked:\n- Stop and report.\n",
+    counts: [95],
+    diagnostics: [["Goal block ended at line 10: text at line 11 is outside the goal format; put it in a bullet under a section heading: '```sh'"]],
+  },
+  {
+    source: "wrapped Command record",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\",\n  \"cwd\": \".\"}\n",
+    counts: [114],
+    diagnostics: [["Command record must occupy one line; continuation at line 11: '\"cwd\": \".\"}'"]],
+  },
+  {
+    source: "Command label on the line before its record",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command\n  : {\"command\": \"true\", \"cwd\": \".\"}\n",
+    counts: [129],
+    diagnostics: [[]],
+  },
+  {
+    source: "Command record after an unknown heading",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Manual: Read the docs.\nExamples:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n",
+    counts: [183],
+    diagnostics: [["Command record at line 12 is not plainly a bullet of the goal's 'Verification:' section, so no check runs; move examples out and indent wrapped lines: '- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}'"]],
+  },
+  {
+    source: "Command record after an inline If blocked",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Manual: Read the docs.\nIf blocked: show this example only\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n",
+    counts: [208],
+    diagnostics: [["Command record at line 12 is not plainly a bullet of the goal's 'Verification:' section, so no check runs; move examples out and indent wrapped lines: '- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}'"]],
+  },
+  {
+    source: "Command record in an example section",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Manual: Read the docs.\nExamples:\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n",
+    counts: [197],
+    diagnostics: [["Command record at line 13 is not plainly a bullet of the goal's 'Verification:' section, so no check runs; move examples out and indent wrapped lines: '- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}'"]],
+  },
+  {
+    source: "Command record in a second Verification section",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Manual: Read the docs.\n\nIf blocked:\n- Stop and report.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n",
+    counts: [220],
+    diagnostics: [["Command record at line 16 is not plainly a bullet of the goal's 'Verification:' section, so no check runs; move examples out and indent wrapped lines: '- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}'"]],
+  },
+  {
+    source: "Command record in another section",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n\nIf blocked:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n",
+    counts: [226],
+    diagnostics: [["Command record at line 13 is not plainly a bullet of the goal's 'Verification:' section, so no check runs; move examples out and indent wrapped lines: '- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}'"]],
+  },
+  {
+    source: "code-indented Command record",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n\n    - Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n",
+    counts: [153],
+    diagnostics: [["Command record at line 11 is not plainly a bullet of the goal's 'Verification:' section, so no check runs; move examples out and indent wrapped lines: '- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}'"]],
+  },
+  {
+    source: "Command record in a tilde fence",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Manual: Read the docs.\n~~~text\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n~~~\n",
+    counts: [108],
+    diagnostics: [["Goal block ended at line 10: text at line 11 is outside the goal format; put it in a bullet under a section heading: '~~~text'"]],
+  },
+  {
+    source: "Command record in an unclosed tilde fence",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Manual: Read the docs.\n~~~text\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n",
+    counts: [108],
+    diagnostics: [["Goal block ended at line 10: text at line 11 is outside the goal format; put it in a bullet under a section heading: '~~~text'"]],
+  },
+  {
+    source: "Command record in a fence after a blank line",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Manual: Read the docs.\n\n```text\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n```\n",
+    counts: [108],
+    diagnostics: [["Goal block ended at line 10: text at line 12 is outside the goal format; put it in a bullet under a section heading: '```text'"]],
+  },
+  {
+    source: "Command record in an HTML comment",
+    text: "/goal Fix expiry.\n<!--\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n\n-->\n",
+    counts: [11],
+    diagnostics: [["Goal block ended at line 1: text at line 2 is outside the goal format; put it in a bullet under a section heading: '<!--'"]],
+  },
+  {
+    source: "Command record with an Arabic digit marker",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n١. Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n",
+    counts: [83],
+    diagnostics: [["Goal block ended at line 10: unrecognized line '\u0661. Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}'"]],
+  },
+  {
+    source: "nested Command record",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Manual: document this, do not run it:\n  - Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n",
+    counts: [190],
+    diagnostics: [["Command record at line 11 is not plainly a bullet of the goal's 'Verification:' section, so no check runs; move examples out and indent wrapped lines: '- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}'"]],
+  },
+  {
+    source: "tab-nested Command record",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Manual: document this, do not run it:\n\t- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n",
+    counts: [189],
+    diagnostics: [["Command record at line 11 is not plainly a bullet of the goal's 'Verification:' section, so no check runs; move examples out and indent wrapped lines: '- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}'"]],
+  },
+  {
+    source: "Command record after an inline clause",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Manual: review it.\nConstraints: example only\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n",
+    counts: [195],
+    diagnostics: [["Command record at line 12 is not plainly a bullet of the goal's 'Verification:' section, so no check runs; move examples out and indent wrapped lines: '- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}'"]],
+  },
+  {
+    source: "nested Verification heading",
+    text: "/goal Document it.\nConstraints:\n- Show this example only:\n  Verification:\n  - Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n",
+    counts: [134],
+    diagnostics: [["Command record at line 5 is not plainly a bullet of the goal's 'Verification:' section, so no check runs; move examples out and indent wrapped lines: '- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}'"]],
+  },
+  {
+    source: "indented continuation after a blank line",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Review the output.\n\n  Also inspect the second file.\n",
+    counts: [104],
+    diagnostics: [["Goal block ended at line 10: indented continuation at line 12 after a blank line is unsupported; keep the item together or use another bullet: 'Also inspect the second file.'"]],
+  },
+  {
+    source: "stray line under a heading",
+    text: "/goal Fix it.\nDone when:\nnot a bullet\n",
+    counts: [18],
+    diagnostics: [["Goal block ended at line 3: unrecognized line 'not a bullet'"]],
+  },
+  {
+    source: "bullet outside any section",
+    text: "/goal Fix it.\n\n- It works.\n",
+    counts: [7],
+    diagnostics: [["Goal block ended at line 1: bullet at line 3 is outside any section: '- It works.'"]],
+  },
+  {
+    source: "wrapped objective without a section",
+    text: "/goal Fix the bug that\nlets expired tokens through.\n",
+    counts: [16],
+    diagnostics: [["Possible wrapped objective at line 2: 'lets expired tokens through.'"]],
+  },
+  {
+    source: "one-line goal, then an unrelated section",
+    text: "/goal Fix it. Done only when tests pass.\n\nNotes.\n\nVerification:\n- See above.\n",
+    counts: [34],
+    diagnostics: [[]],
+  },
+  {
+    source: "unfenced goal, then conversation",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n\nShall I start it?\n\n- Yes\n- No\n",
+    counts: [148],
+    diagnostics: [[]],
+  },
+  {
+    source: "unfenced goal, then a markdown section",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n\n## Brief\n\nVerification:\n- See above.\n",
+    counts: [148],
+    diagnostics: [[]],
+  },
+  {
+    source: "unfenced goal, then an unrelated code block",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n\nHere is another unrelated example:\n\n```text\nVerification:\n- See above.\n```\n",
+    counts: [148],
+    diagnostics: [[]],
+  },
+  {
+    source: "goal in a tilde fence, then a brief",
+    text: "~~~text\n/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n\n~~~\n\nVerification:\n- See above.\n",
+    counts: [148],
+    diagnostics: [[]],
+  },
+  {
+    source: "wrapped bullets, numbered records",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n1. Manual: Read the docs\n   and the guide.\n\n2. Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n",
+    counts: [193],
+    diagnostics: [[]],
+  },
+  {
+    source: "fenced goal, then a brief",
+    text: "```text\n/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n\n```\n\nVerification:\n- See above.\n",
+    counts: [148],
+    diagnostics: [[]],
+  },
+  {
+    source: "two goals in one fence",
+    text: "```\n/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n\n/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n```\n",
+    counts: [148, 148],
+    diagnostics: [[], []],
+  },
+  {
+    source: "consistently indented goal",
+    text: "  /goal Fix expiry.\n  \n  Done when:\n  - It works.\n  \n  Constraints:\n  - Keep the schema.\n  \n  Verification:\n  - Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n",
+    counts: [166],
+    diagnostics: [[]],
+  },
+  {
+    source: "bullets indented under their headings",
+    text: "/goal Fix expiry.\n\nDone when:\n  - It works.\n\nConstraints:\n  - Keep the schema.\n\nVerification:\n  - Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n\nIf blocked:\n- Stop and report.\n",
+    counts: [186],
+    diagnostics: [[]],
+  },
+  {
+    source: "Command record nested under an indented bullet",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n  - Manual: an example, do not run it:\n    - Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n",
+    counts: [191],
+    diagnostics: [["Command record at line 11 is not plainly a bullet of the goal's 'Verification:' section, so no check runs; move examples out and indent wrapped lines: '- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}'"]],
+  },
+  {
+    source: "Command record at another indentation",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n  - Manual: Read the docs.\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n",
+    counts: [175],
+    diagnostics: [["Command record at line 11 is not plainly a bullet of the goal's 'Verification:' section, so no check runs; move examples out and indent wrapped lines: '- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}'"]],
+  },
+  {
+    source: "goal in an HTML comment",
+    text: "<!--\n/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n\n-->\n",
+    counts: [],
+    diagnostics: [],
+  },
+  {
+    source: "goal after an HTML comment",
+    text: "<!-- draft 2 -->\n/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n",
+    counts: [148],
+    diagnostics: [[]],
+  },
+  {
+    source: "goal in a comment after another goal",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Manual: Read the docs.\n<!--\n/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n\n-->\n",
+    counts: [108],
+    diagnostics: [["Goal block ended at line 10: text at line 11 is outside the goal format; put it in a bullet under a section heading: '<!--'"]],
+  },
+  {
+    source: "comment opener inside a record",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"no <!-- left\"}\n",
+    counts: [154],
+    diagnostics: [[]],
+  },
+  {
+    source: "path that starts like a goal",
+    text: "```text\n/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n/goals/expiry.md must match.\nIf blocked:\n- Stop and report.\n```\n",
+    counts: [148],
+    diagnostics: [["Command record must occupy one line; continuation at line 12: '/goals/expiry.md must match.'"]],
+  },
+  {
+    source: "inline If blocked after a blank line",
+    text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n\nIf blocked: Stop and ask me.\n",
+    counts: [148],
+    diagnostics: [["Goal block ended at line 10: text at line 12 is outside the goal format; put it in a bullet under a section heading: 'If blocked: Stop and ask me.'"]],
+  },
+  {
+    source: "unicode line separator in a bullet",
+    text: "/goal Fix it.\nConstraints:\n- Example:\u2028Verification:\u2028- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n",
+    counts: [110],
+    diagnostics: [[]],
   },
 ]

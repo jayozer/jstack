@@ -194,9 +194,15 @@ def _kill_process_group(process: subprocess.Popen[str]) -> None:
     process.wait()
 
 
+def _goal_checks(goal: dict[str, Any]) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[str]]:
+    checks, manual, errors = parse_checks(goal["verification_items"], goal["verification_prose"])
+    # A goal the parser could not fully place has no checks to plan or run.
+    return [] if goal.get("diagnostics") else checks, manual, errors
+
+
 def find_unresolved_placeholders(goal: dict[str, Any]) -> list[str]:
     """Inspect textual fields, not JSON delimiters used by explicit records."""
-    checks, manual, _ = parse_checks(goal.get("verification_items", [goal["verification"] or ""]))
+    checks, manual, _ = _goal_checks(goal)
     texts = [*(item["criterion"] for item in manual), *goal["done_when"],
              goal["objective"], *goal["constraints"], *goal.get("decisions_needed", [])]
     for check in checks:
@@ -212,7 +218,7 @@ def analyze_goal(goal: dict[str, Any], *, strict: bool = False) -> dict[str, Any
     With ``strict``, unresolved placeholders are issues; otherwise they are
     only listed under ``unresolved_placeholders``.
     """
-    checks, manual, check_errors = parse_checks(goal.get("verification_items", [goal["verification"] or ""]))
+    checks, manual, check_errors = _goal_checks(goal)
     legacy_commands = list(dict.fromkeys(
         command for item in manual if item["kind"] == "prose"
         for command in extract_verification_commands(item["criterion"])

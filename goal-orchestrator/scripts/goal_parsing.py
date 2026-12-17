@@ -47,7 +47,9 @@ RUNTIME_SUBCOMMANDS = {
 SECTION_HEADINGS = {
     "done when:", "constraints:", "verification:", "if blocked:", "decisions needed:",
 }
+INLINE_SECTIONS = tuple(f"{heading} " for heading in SECTION_HEADINGS)
 LEGACY_PREFIXES = ("done only when", "constraints:", "verification:", "stop after")
+BLOCK_ENDS = ("```", "~~~", "#", "<!--")
 
 # Directories skipped when scanning a directory for markdown files.
 PRUNED_DIRS = {
@@ -63,7 +65,32 @@ PRUNED_DIRS = {
 
 
 # Bullet markers accepted inside sections: "- ", "* ", "+ ", and "N. ".
-BULLET_RE = re.compile(r"^(?:[-*+] |\d+\. )")
+BULLET_RE = re.compile(r"^(?:[-*+] |[0-9]+\. )")
+
+
+LINE_RE = re.compile(r"[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+")
+FENCE_RE = re.compile(r"(`{3,}(?!.*`)|~{3,})(.*)")
+
+
+def _split_lines(text: str, *, keepends: bool = False) -> list[str]:
+    """Split on CR/LF only, as hooks/lint.ts does.
+
+    str.splitlines() also splits on U+2028, form feeds, and others, which would
+    let one visible line of prose hide a section heading and a bullet.
+    """
+    lines = LINE_RE.findall(text)
+    return lines if keepends else [line.rstrip("\r\n") for line in lines]
+
+
+def _fence_after(fence: str | None, line: str) -> str | None:
+    """The code fence still open after ``line``, or None outside one."""
+    match = FENCE_RE.fullmatch(line)
+    if not match:
+        return fence
+    marker, info = match.groups()
+    if fence is None:
+        return marker
+    return None if marker.startswith(fence) and not info.strip() else fence
 
 
 def _is_bullet(line: str) -> bool:
@@ -72,6 +99,51 @@ def _is_bullet(line: str) -> bool:
 
 def _strip_bullet(line: str) -> str:
     return BULLET_RE.sub("", line, count=1)
+
+
+def _ends_block(line: str) -> bool:
+    """A fence, markdown heading, HTML comment, or the next goal; not a path like /goals/x."""
+    return line.startswith((*BLOCK_ENDS, "/goal ")) or line == "/goal"
+
+
+def _is_command(line: str) -> bool:
+    """True for a bullet verification_checks.parse_checks reads as a Command record."""
+    return _is_bullet(line) and _strip_bullet(line).strip().lower().startswith("command:")
+
+
+def _misplaced_command(lines: list[str]) -> int | None:
+    """Index of the first Command bullet in a goal that is not plainly a check.
+
+    The block parser is lenient: it folds an odd line into the bullet above. What
+    may run is decided here instead, from the source lines. From the first section
+    heading on, headings sit at the goal's own indentation, a section's bullets share
+    one indentation of up to three more spaces, and wrapped text is indented under a
+    bullet. After any other line, nothing is a check.
+    """
+    margin = lines[0][: len(lines[0]) - len(lines[0].lstrip())]
+    sections: list[str] = []
+    is_plain = True
+    bullet_margin: str | None = None
+    for index, raw in enumerate(lines):
+        line = raw.strip()
+        indent = raw[: len(raw) - len(raw.lstrip())]
+        is_heading = line.lower() in SECTION_HEADINGS
+        if is_heading and indent == margin:
+            sections.append(line.lower())
+            bullet_margin = None
+        elif line and sections:
+            if bullet_margin is None and _is_bullet(line) and indent in {margin + " " * n for n in range(4)}:
+                bullet_margin = indent
+            is_wrapped = bullet_margin is not None and raw.startswith((bullet_margin + "  ", bullet_margin + "\t"))
+            if not _is_bullet(line) if indent == bullet_margin else is_heading or not is_wrapped:
+                is_plain = False
+        is_check = (
+            is_plain and indent == bullet_margin and sections[-1:] == ["verification:"]
+            and sections.count("verification:") == 1
+        )
+        if _is_command(line) and not is_check:
+            return index
+    return None
 
 
 def _is_section_like(line: str) -> bool:
@@ -91,7 +163,7 @@ def _is_plain_prose(line: str) -> bool:
     """True for a non-empty line that carries no goal structure of its own."""
     lower = line.lower()
     return bool(line) and not (
-        line.startswith(("```", "#", "/goal"))
+        _ends_block(line)
         or _is_bullet(line)
         or lower in SECTION_HEADINGS
         or lower.startswith(LEGACY_PREFIXES)
@@ -121,18 +193,26 @@ def find_goal_block_records(
     """
     subcommands = RUNTIME_SUBCOMMANDS[runtime]
     records: list[dict[str, Any]] = []
-    lines = text.splitlines()
-    original_lines = text.splitlines(keepends=True)
+    lines = _split_lines(text)
+    original_lines = _split_lines(text, keepends=True)
+    fence: str | None = None
     i = 0
 
+    in_comment = False
     while i < len(lines):
         stripped = lines[i].strip()
+        # A goal that is commented out is not offered, checked, or run.
+        if in_comment or (fence is None and stripped.startswith("<!--")):
+            in_comment = "-->" not in stripped
+            i += 1
+            continue
         rest = stripped[len("/goal ") :].strip() if stripped.startswith("/goal ") else ""
         escaped = runtime == "kimi" and rest.startswith("-- ")
         if escaped:
             rest = rest[3:].strip()
         first_word = rest.split()[0] if rest else ""
         if not rest or (not escaped and first_word in subcommands):
+            fence = _fence_after(fence, stripped)
             i += 1
             continue
 
@@ -159,7 +239,7 @@ def find_goal_block_records(
                 )
                 break
 
-            if line.startswith(("```", "#", "/goal")):
+            if _ends_block(line):
                 break
 
             if not line:
@@ -186,8 +266,8 @@ def find_goal_block_records(
                     )
                 elif current_section and next_index is not None and lines[next_index][:1].isspace():
                     diagnostics.append(ended(
-                        f"indented continuation at {_line_ref(next_index + 1, source)} "
-                        "after a blank line is unsupported; keep the item together or use another bullet"
+                        f"indented continuation at {_line_ref(next_index + 1, source)} after a blank "
+                        f"line is unsupported; keep the item together or use another bullet: '{following}'"
                     ))
                 break
 
@@ -213,9 +293,10 @@ def find_goal_block_records(
             # Allow a wrapped line inside a structured section, but do not absorb
             # unrelated prose that follows a complete goal block.
             if current_section and _is_bullet(block[-1]):
-                if current_section == "verification" and _strip_bullet(block[-1]).lower().startswith("command:"):
+                if current_section == "verification" and _is_command(block[-1]):
                     diagnostics.append(
-                        f"Command record must occupy one line; continuation at {_line_ref(i + 1, source)}"
+                        f"Command record must occupy one line; continuation at "
+                        f"{_line_ref(i + 1, source)}: '{line}'"
                     )
                     break
                 block[-1] = f"{block[-1]} {line}"
@@ -261,17 +342,49 @@ def find_goal_block_records(
         # "/goal " prefix on the first line is dropped.
         first_raw = original_lines[start_index].lstrip()[len("/goal ") :]
         raw = "".join([first_raw, *original_lines[start_index + 1 : end_index + 1]]).rstrip("\r\n")
+        # Text left inside the goal's own fence was part of the goal. After an
+        # unfenced goal, prose is ordinary conversation; but once a section is
+        # open, a code block or 'If blocked: ...' line right after it, or a later
+        # section heading, was not.
+        # The tail ends at the next goal and at the goal's closing fence or, for
+        # an unfenced goal, the next markdown heading.
+        rejected: int | None = None
+        is_lost = False
+        open_fence = fence
+        excerpt_end = end_index
+        for cursor in range(end_index + 1, len(lines)):
+            following = lines[cursor].strip()
+            was_open, open_fence = open_fence, _fence_after(open_fence, following)
+            is_section = following.lower() in SECTION_HEADINGS or _is_section_like(following)
+            if following == "/goal" or following.startswith("/goal ") or (fence and not open_fence) or (
+                not was_open and following.startswith("#") and not is_section
+            ):
+                break
+            excerpt_end = cursor
+            if following and rejected is None:
+                rejected = cursor
+                is_lost = bool(
+                    fence
+                    or current_section and (open_fence or following.lower().startswith(INLINE_SECTIONS))
+                    or following.startswith("<!--") and cursor == end_index + 1
+                )
+            is_lost = is_lost or bool(current_section and not was_open and is_section)
+        if not diagnostics and is_lost:
+            diagnostics.append(ended(
+                f"text at {_line_ref(rejected + 1, source)} is outside the goal format; "
+                f"put it in a bullet under a section heading: '{lines[rejected].strip()}'"
+            ))
+        if not diagnostics:
+            excerpt_end = end_index
+            misplaced = _misplaced_command(lines[start_index : end_index + 1])
+            if misplaced is not None:
+                diagnostics.append(
+                    f"Command record at {_line_ref(start_index + misplaced + 1, source)} is not "
+                    f"plainly a bullet of the goal's 'Verification:' section, so no check runs; "
+                    f"move examples out and indent wrapped lines: '{lines[start_index + misplaced].strip()}'"
+                )
         # Retain rejected source too, so a diagnostic can be audited without
         # mistaking the shortened parse for the whole submitted candidate.
-        excerpt_end = end_index
-        if diagnostics:
-            for cursor in range(end_index + 1, len(lines)):
-                following = lines[cursor].strip()
-                if following.startswith(("```", "/goal")) or (
-                    following.startswith("#") and not _is_section_like(following)
-                ):
-                    break
-                excerpt_end = cursor
         records.append(
             {
                 "block": "\n".join(block),
@@ -299,8 +412,8 @@ def _extract_field(block: str, pattern: str) -> str | None:
     return match.group(1).rstrip(" .")
 
 
-def _section_items(block: str, heading: str, *, preserve: bool = False) -> list[str]:
-    lines = block.splitlines()
+def _section_items(block: str, heading: str) -> list[str]:
+    lines = _split_lines(block)
     items: list[str] = []
     collecting = False
 
@@ -311,12 +424,33 @@ def _section_items(block: str, heading: str, *, preserve: bool = False) -> list[
             collecting = lower == f"{heading.lower()}:"
             continue
         if collecting and _is_bullet(stripped):
-            item = _strip_bullet(stripped).strip()
-            items.append(item if preserve else item.rstrip(" ."))
+            items.append(_strip_bullet(stripped).strip().rstrip(" ."))
         elif collecting and stripped:
-            items.append(stripped if preserve else stripped.rstrip(" ."))
+            items.append(stripped.rstrip(" ."))
 
     return [item for item in items if item]
+
+
+def _verification_parts(block: str) -> tuple[list[str], list[str]]:
+    """Split verification into bullets that may declare checks, and prose.
+
+    Only a bullet under a standalone ``Verification:`` heading can be a record.
+    Other text there, and the legacy forms read by ``_extract_verification``,
+    stay visible as criteria but are never executable. Records keep their exact
+    text: no splitting on semicolons or trimming of command punctuation.
+    """
+    bullets: list[str] = []
+    prose: list[str] = []
+    collecting = has_section = False
+    for line in _split_lines(block)[1:]:
+        stripped = line.strip()
+        if stripped.lower() in SECTION_HEADINGS:
+            collecting = stripped.lower() == "verification:"
+        elif collecting and stripped:
+            has_section = True
+            (bullets if _is_bullet(stripped) else prose).append(_strip_bullet(stripped).strip())
+    legacy = None if has_section else _extract_verification(block)
+    return bullets, [legacy] if legacy else prose
 
 
 def _legacy_done_when(block: str) -> list[str]:
@@ -366,18 +500,18 @@ def _extract_turn_limit(block: str) -> int | None:
 
 def parse_goal(block: str) -> dict[str, Any]:
     """Parse one goal body while preserving the legacy output fields."""
-    first_line = block.splitlines()[0]
+    first_line = _split_lines(block)[0]
     objective = re.split(r"\s+(?:Done only when\b|Constraints:|Verification:|Stop after\s+\d)",
                          first_line, maxsplit=1, flags=re.IGNORECASE)[0].strip()
     done_when = _section_items(block, "done when") or _legacy_done_when(block)
+    verification_items, verification_prose = _verification_parts(block)
 
     return {
         "goal": block,
         "objective": objective,
         "verification": _extract_verification(block),
-        # Do not split these on semicolons or strip command punctuation.
-        "verification_items": _section_items(block, "verification", preserve=True)
-        or ([_extract_verification(block)] if _extract_verification(block) else []),
+        "verification_items": verification_items,
+        "verification_prose": verification_prose,
         "constraints": _extract_constraints(block),
         "turn_limit": _extract_turn_limit(block),
         "done_when": done_when,

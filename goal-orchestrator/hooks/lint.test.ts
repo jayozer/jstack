@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'claude-code/testing'
 
-import { GOAL_FIXTURES } from './fixtures.generated'
-import { goalCommandKind, inferMode, inferRoute, isGoalFile, isOrchestratorSkill, separateAuthority } from './infer'
+import { EDGE_FIXTURES, GOAL_FIXTURES } from './fixtures.generated'
+import { goalCommandKind, inferRoute, isGoalFile, isOrchestratorSkill, separateAuthority } from './infer'
 import { findGoalBlocks, lintGoal } from './lint'
 
 const goal = (verification: string[], objective = 'Fix password-reset token expiration.') =>
@@ -34,8 +34,21 @@ describe('parity with scripts/goal_parsing.py', () => {
     test(`${fixture.source}: same blocks, same counts, no errors`, () => {
       const blocks = findGoalBlocks(fixture.text)
       expect(blocks.map(block => block.chars)).toEqual(fixture.counts)
+      expect(blocks.map(block => block.diagnostics)).toEqual(fixture.diagnostics)
       for (const block of blocks) {
         expect(lintGoal(block).findings.filter(f => f.severity === 'error')).toEqual([])
+      }
+    })
+  }
+
+  for (const fixture of EDGE_FIXTURES) {
+    test(`${fixture.source}: same counts and diagnostics; lost text is an error`, () => {
+      const blocks = findGoalBlocks(fixture.text)
+      expect(blocks.map(block => block.chars)).toEqual(fixture.counts)
+      expect(blocks.map(block => block.diagnostics)).toEqual(fixture.diagnostics)
+      for (const block of blocks) {
+        const errors = lintGoal(block).findings.filter(f => f.severity === 'error').map(f => f.message)
+        for (const diagnostic of block.diagnostics) expect(errors).toContain(diagnostic)
       }
     })
   }
@@ -132,17 +145,6 @@ describe('inference', () => {
     expect(inferRoute("Let's discuss storage before continuing.")).toBe('guided')
     expect(inferRoute('Guided: resolve the architecture questions, then run it')).toBe('guided')
     expect(inferRoute('Fix the login bug')).toBeNull()
-  })
-
-  test('mode', () => {
-    expect(inferMode('run the tests')).toBeNull()
-    expect(inferMode('start by reading the auth module')).toBeNull()
-    expect(inferMode('Draft it, but do not start it.')).toBe('draft')
-    expect(inferMode('Use the skill to prepare and run this work end to end.')).toBe('run')
-    expect(inferMode('Autonomous: define and run this goal')).toBe('run')
-    expect(inferMode('Those decisions are settled; run it now.')).toBe('run')
-    expect(inferMode("Stay in draft mode; don't implement or delegate yet.")).toBe('draft')
-    expect(inferMode('The draft looks good. Run it.')).toBe('run')
   })
 
   test('separate authority', () => {

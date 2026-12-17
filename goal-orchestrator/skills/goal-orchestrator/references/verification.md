@@ -1,6 +1,6 @@
 # Verification records
 
-Use one `Verification:` bullet per executable check or human criterion. A file mentioned for inspection is not an executable check. The optional repository helper never executes legacy prose or arbitrary Markdown code spans.
+Use one `Verification:` bullet per executable check or human criterion. A file mentioned for inspection is not an executable check. The optional repository helper never executes legacy prose or arbitrary Markdown code spans. A `Command:` record must be a top-level bullet under a standalone `Verification:` heading, with wrapped lines of other bullets indented. A `Command:` bullet anywhere else (nested, in another section, in a code fence, or after an unindented line such as `Examples:`) is an error, and nothing in that goal runs.
 
 ```text
 Verification:

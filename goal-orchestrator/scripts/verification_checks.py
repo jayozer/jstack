@@ -20,13 +20,20 @@ def _unique_object(pairs: list[tuple[str, Any]]) -> dict[str, Any]:
     return result
 
 
-def parse_checks(items: list[str]) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[str]]:
+def parse_checks(
+    items: list[str], prose: list[str] | None = None
+) -> tuple[list[dict[str, Any]], list[dict[str, Any]], list[str]]:
+    """Read ``items``, the bullets of a Verification section, as records.
+
+    ``prose`` is verification text from anywhere else. It is listed as manual
+    evidence and never read as a record, whatever it looks like.
+    """
     commands: list[dict[str, Any]] = []
     manual: list[dict[str, Any]] = []
     errors: list[str] = []
     for index, item in enumerate(items, 1):
         label, separator, body = item.partition(":")
-        kind = label.strip().lower() if separator else "prose"
+        kind = label.lower() if separator else "prose"
         if kind != "command":
             criterion = body.strip() if kind in {"manual", "file"} else item
             if not criterion.strip():
@@ -57,4 +64,7 @@ def parse_checks(items: list[str]) -> tuple[list[dict[str, Any]], list[dict[str,
             commands.append({**check, "expected_exit": expected, "check_index": index})
         except (ValueError, TypeError) as exc:
             errors.append(f"Verification bullet {index}: invalid Command record: {exc}")
+    for index, criterion in enumerate(prose or [], len(items) + 1):
+        manual.append({"kind": "prose", "criterion": criterion,
+                       "check_index": index, "status": "MANUAL"})
     return commands, manual, errors

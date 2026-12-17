@@ -55,6 +55,10 @@ jobs:
           claude plugin validate .
           claude plugin validate ./goal-orchestrator
 
+      - name: Mod type check
+        run: |
+          PYTHONDONTWRITEBYTECODE=1 python3 goal-orchestrator/scripts/check_mod_types.py
+
       - name: Mod tests
         run: |
           claude plugin test ./goal-orchestrator

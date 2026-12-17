@@ -1,8 +1,8 @@
 # Goal Orchestrator mod: spec v2
 
 Revised 2026-10-03 after a review of v1. API names below were checked against
-the declarations Claude Code 2.1.288 writes for mods. The prototype in `hooks/`
-implements this spec.
+the declarations Claude Code 2.1.288 writes for mods, and again on 2026-12-16
+against 2.1.349. The prototype in `hooks/` implements this spec.
 
 ## Purpose
 
@@ -25,10 +25,10 @@ Keep `skills/goal-orchestrator/SKILL.md` as is. The mod sits beside the skill.
    (`$.prompt.fill`) and the user presses Enter.
 3. **No "active" or "launched".** Claude Code draws its own `◎ /goal active`
    indicator. The mod reports only what it observed: a draft, a `/goal` the user
-   ran, a `/goal clear`, a `ProposeGoal` call and its result.
+   ran, a `/goal clear`, a goal tool call (`SetGoal`) and its result.
 4. **Permissions stay as they are.** No `tool.check` hook. `tool.call` hooks never
    answer `{ result }`. Nothing changes the permission mode or sandbox. The one
-   rewrite is forcing `ProposeGoal`'s `ask_user` to `true` in draft mode, which
+   rewrite is forcing the goal tool's `ask_user` to `true` in draft mode, which
    adds an approval rather than removing one.
 5. **Quiet until used.** Nothing draws until the skill runs in this session:
    `skill.prompt` for `goal-orchestrator` or `goal-orchestrator:goal-orchestrator`.
@@ -43,13 +43,13 @@ resumed session starts empty, which is the honest answer.
 | Key | Holds |
 | --- | --- |
 | `status` | `isActive`, `route` (`guided` or `autonomous`), `routeSource` (`default` or `stated`), `mode` (`draft` or `run`), `modeSource`, `lifecycle`, `lifecycleAt`, `hasReminded` |
-| `drafts` | The last 5 linted `/goal` blocks: source (`answer` or a `goal.md` path), time, raw text, character count, findings |
+| `drafts` | The last 5 linted `/goal` blocks: source (`answer` or a `goal.md` path), time, raw text, character count, findings, and what the parser rejected, if anything |
 | `notice` | The current guard warning, or `null` |
 | `view` | `isHidden`, `draftIndex`, `checkIndex` (what the band and pane have selected) |
 
 Lifecycle values: `none` (skill active, no draft), `drafted`, `submitted` (the user
 ran `/goal <condition>`), `cleared` (the user ran `/goal clear` or an alias),
-`proposed` (Claude called `ProposeGoal`), `approved`, `declined`.
+`proposed` (Claude called the goal tool), `approved`, `declined`.
 
 `session.end` with `reason: 'clear'` resets everything: `/clear` removes any goal
 and starts a new conversation, and no `session.start` follows it.
@@ -62,20 +62,34 @@ Only while the skill is active. Read from prompts whose origin is the person
 - **Route.** `Autonomous:` or "choose … yourself" or "run autonomously" selects
   Autonomous. `Guided:` or "ask me" or "discuss … before" selects Guided.
   Otherwise unchanged. Default: Guided.
-- **Mode.** Draft phrases are checked first: "draft", "do not / don't start, run,
-  launch", "not yet", "hold off", "back to draft". Then run phrases: a run verb
-  (run, start, execute, pursue, launch, kick off) with a goal object (it, this,
-  that, the goal, this goal, now, end to end), plus "define and run", "prepare
-  and run", "run autonomously", "go ahead". Otherwise unchanged. Default: Draft.
-  Run authority carries forward, as `SKILL.md` says.
-- "Run the tests" and "start by reading X" do not match: the verb needs a goal
-  object.
+- **Mode.** Default: Draft. Run authority carries forward, as `SKILL.md` says.
+  Inference deliberately prefers draft. A missed run order costs one press of
+  **Authorize run**; a wrong one lets Claude start work. So the run rule is a short
+  allow-list, and it is fine for it to miss real orders such as "I'd like you to run
+  it now".
+  - *Run:* the prompt opens with an order, and the whole sentence is that order: an
+    optional lead-in ("OK,", "Autonomous:", "Those decisions are settled;"), a run
+    verb (run, start, execute, pursue, launch, kick off) with "it", "the goal", or
+    "the work", and endings from a closed list (now, in this task, with a token
+    budget, "but don't push"). "Run autonomously", "handle it end to end", and
+    "draft it, then run it" count too. After "define and" or "Use goal-orchestrator
+    to", the object may also be "a goal" or "this", and one open ending may name the
+    task ("to fix the login tests"), unless it holds a question, a condition, or a
+    negation.
+  - Text after the order cancels it if it opens with a condition or a negation, asks a
+    question straight away, or mentions approval.
+  - *Draft:* "draft it", "don't start, run, implement, or delegate", "not yet",
+    "hold off", "back to draft", "keep planning", unless a run order follows in the
+    same sentence. After a run order, they win.
+  - Anything else leaves the mode as it was. Typographic quotes count as plain ones,
+    and a fenced code block is never an order.
 - The band labels the result **(inferred)** until a phrase states it.
 - On the first draft-mode prompt after activation, and again after any return to
   draft, `prompt.submit` attaches one hidden `context` note for the model:
-  "goal-orchestrator: draft mode. Skill selection alone does not authorize
-  implementation, goal creation, or delegation." It does not repeat on every
-  prompt.
+  "goal-orchestrator: draft mode, read from the wording. An unambiguous request
+  from the user to run it now overrides this note. Skill selection alone does not authorize
+  implementation, goal creation, or delegation." A missed run order therefore does
+  not stop Claude from following the person. It does not repeat on every prompt.
 
 A small-model classifier (`$.model.classify`) is a possible later upgrade. It is
 not in v2: it costs a model call per prompt and cannot be tested offline.
@@ -88,7 +102,7 @@ A `userConfig` option, `guard`, set in `/config`: `off`, `warn` (default),
 | Mode | Tool call | `warn` | `deny` |
 | --- | --- | --- | --- |
 | Draft | `Agent` (delegation) | Runs; band warning | Denied with the skill's sentence |
-| Draft | `ProposeGoal` | `ask_user` forced to `true`; band warning | Denied with the skill's sentence |
+| Draft | `SetGoal`, or `ProposeGoal` on older versions | `ask_user` forced to `true`; band warning | Denied with the skill's sentence |
 | Draft | `Edit`, `Write`, `NotebookEdit` (not `goal.md`) | Runs; band warning | Runs; band warning |
 | Any | Bash with `git commit`, `git push`, `gh pr create`, `gh pr merge`, a package `publish`, or `deploy` | Runs; band warning | Runs; band warning |
 
@@ -99,8 +113,10 @@ whether the user's request included them, so it only warns. The deny text is the
 skill's own sentence: "Skill selection alone does not authorize implementation,
 goal creation, or delegation."
 
-`ProposeGoal` is declared in 2.1.288's tool types but not in the public `/goal`
-docs, and may be gated. The mod handles it if it appears and never depends on it.
+The goal tool is `ProposeGoal` in 2.1.288's tool types and `SetGoal` in 2.1.349's,
+with the same input (`condition`, `ask_user`). One helper, `isGoalTool`, matches
+both. The tool is not in the public `/goal` docs and may be gated. The mod handles
+it if it appears and never depends on it.
 
 ## Goal lint
 
@@ -116,9 +132,29 @@ docs, and may be gated. The mod handles it if it appears and never depends on it
 **Block finder.** A port of `find_goal_block_records` from
 `scripts/goal_parsing.py` for the Claude runtime: lifecycle forms (`/goal` alone,
 `clear`, `stop`, `off`, `reset`, `none`, `cancel`) are not goals; plain section
-headings; blank lines allowed before a heading or bullet; a fenced or `#` line
+headings; blank lines allowed before a heading or bullet; a fenced (``` or `~~~`) or `#` line
 ends the block. Its character count must equal Python's `raw_character_count`,
 which `benchmark_goals.py` holds to 4,000.
+
+**Cut-off goals.** A block can end before the goal does, and the text after that
+point would be lost. Both ports name the first rejected line and its text in a
+diagnostic, and both treat it as a failure: an error here, an issue in
+`benchmark_goals.py`, exit 2 from `extract_goal.py`. Lost text is a section heading
+in another form (`**If blocked:**`), a line or bullet outside the format, a
+`Command:` record that wraps, or anything left before the goal's own closing fence,
+matched by character and length as Markdown does. After an unfenced goal it is a
+code block with no prose in between, or a section heading before the next markdown
+heading. Conversation after an unfenced goal is a normal end, and later code blocks
+in it are ignored.
+
+**Records.** Finding the block is lenient; deciding what may run is not. A
+`Command:` bullet is a check only in the goal's first `Verification:` section, at
+the same indentation as that section's other bullets, with nothing above it, from the
+first heading on, except headings at the goal's own indentation, bullets up to three
+spaces further in, blank lines, and wrapped text indented under a bullet. A goal inside an HTML comment is
+skipped. A `Command:` bullet anywhere else is a
+diagnostic, and a goal with a diagnostic has no checks to run. The mod does not stage
+or copy such a goal.
 
 **Rules.**
 
@@ -126,10 +162,10 @@ which `benchmark_goals.py` holds to 4,000.
 | --- | --- |
 | Error | Over 4,000 characters |
 | Error | Missing `Done when:`, `Constraints:`, or `Verification:` |
+| Error | A parser diagnostic: part of the goal was cut off, or a record is out of place (see above) |
 | Error | A `Command:` record that is not single-line JSON, is wrapped in backticks, has an empty `command` or `cwd`, an `expected_exit` that is not an integer from 0 to 255, or an unknown or duplicate field |
 | Warning | A `Command:` record with no `evidence`, or a bare one: `stdout`, `output`, `passes`, `full output`, `clean output` |
 | Warning | A placeholder left in: `<…>` or `[TEST COMMAND]` |
-| Warning | A parser diagnostic: the block may have been cut short |
 | Note | No `If blocked:` section (optional in `SKILL.md`) |
 
 `evidence` is optional in `references/verification.md`, so a missing or bare value
@@ -139,9 +175,10 @@ promote it to an error.
 The mod shows findings. It never edits the goal.
 
 **Parity.** `scripts/gen_mod_fixtures.py` runs the Python extractor over
-`examples/goal-templates/` and `examples/verification-goal.md` and writes
-`hooks/fixtures.generated.ts`. A mod test asserts that the mod finds the same
-blocks with the same counts and no errors. CI regenerates the file and fails if
+`examples/goal-templates/`, `examples/verification-goal.md`, and a list of cut-off
+and normal endings, and writes `hooks/fixtures.generated.ts`. A mod test asserts
+that the mod finds the same blocks with the same counts and diagnostics, and no
+errors in the examples. CI regenerates the file and fails if
 it changed.
 
 ## Interface
@@ -150,14 +187,15 @@ it changed.
 
 A `ui.render` hook on `AbovePrompt`. It yields with `next(e)` while
 `e.props.hasSurvey`, before the skill runs, or while hidden. Buttons have digit
-hotkeys; the person reaches them with ctrl+x tab or a click.
+hotkeys; the person reaches them with ctrl+x tab or a click. `e.props.isCollapsed`
+changes nothing: Claude Code hides a collapsed band itself and still expects its row.
 
 ```text
  ◇ Goal Orchestrator · Guided · Draft (inferred) · no goal yet
    [ 1 Inspector ]  [ 2 Switch to Autonomous ]  [ 3 Authorize run ]  [ x Hide ]
 
  ◇ Goal Orchestrator · Guided · Draft · handover ready · 2,148/4,000 · ⚠ 2
-   [ 1 Inspector ]  [ 2 Put /goal in prompt ]  [ 3 Copy ]  [ 4 Ask Claude to fix ]
+   [ 1 Inspector ]  [ 2 Put /goal in prompt ]  [ 3 Copy ]  [ 4 Ask Claude to fix ]  [ 5 Authorize run ]
 
  ◇ Goal Orchestrator · /goal submitted 14:02 · Claude Code shows its state
    [ 1 Inspector ]  [ 2 Goal status ]  [ 3 Put /goal clear in prompt ]
@@ -192,9 +230,9 @@ The draft and check pickers are `Select` elements. The goal text is drawn as
 | Control | Effect |
 | --- | --- |
 | Inspector | `$.ui.open({ id: 'goal-inspector' })` |
-| Put /goal in prompt | `$.prompt.fill` with the latest block, `mode: 'replace'` |
+| Put /goal in prompt | `$.prompt.fill` with the latest block, `mode: 'replace'`. Not offered for a cut-off goal |
 | Put /goal clear in prompt | `$.prompt.fill` with `/goal clear` |
-| Copy | `$.ui.copy` with the block, on the surface that was pressed |
+| Copy | `$.ui.copy` with the block, on the surface that was pressed. Not offered for a cut-off goal |
 | Ask Claude to fix | `$.prompt.fill` with a request naming each finding |
 | Switch route | `$.prompt.fill` with the other route's phrase from `SKILL.md` |
 | Authorize run | `$.prompt.fill` with "Those decisions are settled; run it now." |
@@ -211,6 +249,7 @@ The draft and check pickers are `Select` elements. The goal text is drawn as
 - **`/goal-orchestrator-status`** opens the Inspector, shows the band again, and
   prints a one-line summary.
 - **`/goal-orchestrator-handover`** puts the latest block in the prompt and copies it.
+  For a cut-off goal it stages nothing and says which line to fix.
 
 ### Surfaces
 
@@ -234,6 +273,7 @@ goal-orchestrator/
   hooks/*.test.ts                 # run by claude plugin test
   types/index.d.ts                # PluginState contract
   scripts/gen_mod_fixtures.py
+  scripts/check_mod_types.py      # fails on TypeScript errors in hooks/
   MOD_SPEC.md                     # this file
 ```
 
@@ -241,7 +281,7 @@ goal-orchestrator/
 - Skills stay auto-discovered; `plugin.json` does not list them.
 - No new marketplace entry. Install stays `/plugin install goal-orchestrator@jstack`.
 - README: what the mod shows, that a handover is not an active goal, that it was
-  tested on 2.1.288, and that the mod API is marked early access.
+  tested on 2.1.349, and that the mod API is marked early access.
 
 ## Out of scope
 
@@ -250,7 +290,7 @@ goal-orchestrator/
 - Committing, pushing, deploying, or changing permissions.
 - Porting the Python helpers beyond the block finder. No `$.process.run`.
 - The `SKILL.md` evidence wording from `TODO.md`.
-- Updating `references/claude.md` for `ProposeGoal`; that is a separate change.
+- Updating `references/claude.md` for the goal tool; that is a separate change.
 - `$.model.classify` and `session.append` scanning.
 - Publishing to the claude.ai directory.
 
@@ -263,16 +303,21 @@ goal-orchestrator/
 2. `claude plugin test ./goal-orchestrator` passes, with tests that show:
    - no band before the skill runs;
    - Guided and Draft after a bare skill invocation;
-   - "run the tests" leaves Draft; "define and run this goal" sets Run;
+   - "run the tests" leaves Draft; "define and run this goal" sets Run; questions,
+     conditions, and descriptions leave the mode as it was;
    - an oversized draft and a check without `cwd` are errors; `evidence: "stdout"`
      is a warning; the lifecycle stays `drafted`;
-   - every block in the generated fixtures is found with Python's count and no errors;
+   - every block in the generated fixtures is found with Python's count and
+     diagnostics;
+   - a cut-off goal needs fixes and is neither staged nor copied;
    - a `/goal` the user runs sets `submitted`; `/goal clear` sets `cleared`;
    - "Put /goal in prompt" fills the prompt and submits nothing;
-   - in draft with `guard: deny`, `Agent` is denied and `git status` is not;
+   - in draft with `guard: deny`, `Agent`, `SetGoal`, and `ProposeGoal` are denied
+     and `git status` is not;
    - `/clear` resets the state.
-3. CI runs `claude plugin test ./goal-orchestrator` and fails if regenerating
-   `hooks/fixtures.generated.ts` changes it.
+3. CI runs `claude plugin test ./goal-orchestrator`, fails if regenerating
+   `hooks/fixtures.generated.ts` changes it, and fails on TypeScript errors in the
+   mod (`scripts/check_mod_types.py`).
 4. `claude --plugin-dir ./goal-orchestrator` shows the band after
    `/goal-orchestrator:goal-orchestrator`; editing the module hot-reloads it and
    the state survives. (Manual check.)
@@ -283,7 +328,7 @@ goal-orchestrator/
 
 ## Implementation notes
 
-Learned while building the prototype on 2.1.288:
+Learned while building the prototype on 2.1.288 and checking it on 2.1.349:
 
 - `claude plugin validate` reads `$.state` references from source, so each
   `atom({ plugin, key })` spells both as string literals, not a constant.
@@ -294,6 +339,9 @@ Learned while building the prototype on 2.1.288:
 - A test's `$` has no `$.state`. Tests assert on what the band and pane draw,
   and on what the mod asked of the test's stand-in hooks (prompt fills, status
   lines, copies). Every engine call the mod makes needs a stand-in there.
+- `claude plugin validate` reports TypeScript errors as warnings and exits 0, which
+  is how the goal tool's rename went unnoticed. `--strict` also fails on a missing
+  icon, so `scripts/check_mod_types.py` reads the `--json` report instead.
 - `claude plugin test` and `claude plugin validate` run without a login, so CI
   can run both.
 

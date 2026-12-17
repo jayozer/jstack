@@ -64,6 +64,8 @@ export type GoalDraft = {
   sections: GoalSections
   checks: GoalCheck[]
   findings: GoalFinding[]
+  /** What the parser left out of `text` or could not place, or null for a clean goal. */
+  cut: string | null
 }
 
 export type GoalNoticeKind = 'delegation' | 'goal-creation' | 'implementation' | 'separate-authority'
