@@ -12,7 +12,7 @@
     {
       "name": "goal-orchestrator",
       "source": "./goal-orchestrator",
-      "description": "Turn broad work into a safe, measurable goal with explicit launch, selective delegation, and verified completion.",
+      "description": "Turn broad requests into an execution-ready brief and a measurable goal, with explicit launch, selective delegation, and verified completion.",
       "category": "workflow",
       "keywords": ["codex", "goals", "subagents", "orchestration", "planning"]
     },

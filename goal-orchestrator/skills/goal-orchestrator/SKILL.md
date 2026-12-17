@@ -1,6 +1,6 @@
 ---
 name: goal-orchestrator
-description: Turn broad requests into an execution-ready brief and a measurable native goal for Codex, Claude Code, or Kimi Code. Use when the user asks to draft, refine, start, or run a goal whose outcome or verification still needs definition. Already precise tasks can use native /goal or an ordinary prompt directly.
+description: Turn broad requests into an execution-ready brief and a measurable goal with explicit verification. Use when the user asks to draft, refine, start, or run a goal whose outcome or verification still needs definition. Already precise tasks can use native /goal or an ordinary prompt directly.
 ---
 
 # Goal Orchestrator
@@ -46,10 +46,10 @@ Identify the app and actual exposed capabilities, then load only its reference:
 | Host | Instructions | Skill invocation |
 | --- | --- | --- |
 | Codex | [Codex](references/codex.md) | `$goal-orchestrator` |
-| Claude Code | [Claude Code](references/claude.md) | `/goal-orchestrator:goal-orchestrator` for a plugin; `/goal-orchestrator` for a personal copy |
+| Claude Code | [Claude Code](references/claude-code.md) | `/goal-orchestrator:goal-orchestrator` for a plugin; `/goal-orchestrator` for a personal copy |
 | Kimi Code | [Kimi Code](references/kimi.md) | `/skill:goal-orchestrator` |
 
-For an unknown host, return the brief and goal text with state "not launched: unsupported runtime". Do not invent lifecycle tools or silently substitute another app. If a known host lacks required launch/status capabilities, use its documented handover and state what is unavailable.
+For an unknown host, return the brief and goal text with state "not launched: unsupported runtime". Do not invent lifecycle tools or silently substitute another app. If a known host still lacks required launch/status capabilities after its reference's preflight, use its documented handover and state what is unavailable.
 
 ## 2. Build the Brief
 
@@ -89,12 +89,14 @@ Constraints:
 - <scope, authority, compatibility, or non-goal boundary>
 
 Verification:
-- Command: {"command": "<exact command>", "cwd": "<working directory>", "expected_exit": 0, "evidence": "<output to show>"}
+- Command: {"command": "<exact command>", "cwd": "<working directory>", "expected_exit": 0, "evidence": "<what the output must show>"}
 - Manual: <observation or review criterion and the evidence to show>
 
 If blocked:
 - <report attempts, remaining work, and what would unblock progress>
 ```
+
+Each Command record's `evidence` names what the output must show: the summary line, printed value, exit code, or file content to quote. A bare "stdout", "output", or "passes" is not evidence.
 
 Use [verification records](references/verification.md) to distinguish commands from files to inspect and human checks. Omit inapplicable bullets and replace placeholders. Prose criteria remain valid for native goals; the optional helper executes only explicit Command records.
 

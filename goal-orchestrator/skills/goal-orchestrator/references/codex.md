@@ -1,6 +1,6 @@
 # Codex runtime
 
-Read this reference only in Codex. Last checked: 2026-09-10 against the Goal and desktop task tool schemas exposed by the host, plus the official links below. Tool names here are native capabilities to discover; do not emulate missing ones with shell commands.
+Read this reference only in Codex. Last checked: 2026-09-10 against the Goal and desktop task tool schemas exposed by the host, plus the official links below. On-demand Goal tools only: checked 2026-12-16 against Codex 0.177.4, openai/codex [PR 65757](https://github.com/openai/codex/pull/65757), and [PR 65829](https://github.com/openai/codex/pull/65829). Tool names here are native capabilities to discover; do not emulate missing ones with shell commands.
 
 Invoke the skill with `$goal-orchestrator`. Personal discovery uses `~/.agents/skills`; project discovery uses `.agents/skills`. The existing `$CODEX_HOME/skills` install path can be retained when supported by the installed host. Check discovery in the Skills UI or `/skills`.
 
@@ -11,9 +11,11 @@ After execution is explicitly authorized, resolve where it should run:
 - **Current task:** Default when the user says only "start," "run," or "execute." Create the native Goal in the current task.
 - **New Codex task:** Use only when the user explicitly asks for a new, separate, parallel, or background task. Do not create a separate task merely because isolation would be convenient.
 
+Codex may load Goal tools on demand. In any task (current, parent, or destination), if `get_goal`, `create_goal`, and `update_goal` aren't listed, search for them with the host's tool search; names may appear as `goals.get_goal`. Treat them as missing only after that search finds nothing.
+
 For a current-task launch:
 
-1. Confirm that `get_goal`, `create_goal`, and `update_goal` are exposed in the current task. If a required capability is missing, return the exact `/goal` text as a handover with state "not launched: unavailable tools". Do not create a goal whose prior state or activation you cannot inspect. Otherwise inspect native Goal state with `get_goal`.
+1. Confirm that `get_goal`, `create_goal`, and `update_goal` are available in the current task. If a required capability is still missing, return the exact `/goal` text as a handover with state "not launched: unavailable tools". Do not create a goal whose prior state or activation you cannot inspect. Otherwise inspect native Goal state with `get_goal`.
 2. Preserve any unfinished Goal. Do not silently replace, clear, edit, pause, or resume it; report the conflict and request direction.
 3. Confirm the current workspace, dirty-tree boundaries, verification commands, and required approval points.
 4. Create the native Goal with `create_goal`, passing the Goal body without the `/goal` prefix as the objective. Pass `token_budget` only when explicitly requested. Then call `get_goal` and report whether the Goal is active. Confirm the stored objective and any requested budget match the request; an active but different goal is a conflict, not activation evidence. If `create_goal` is unavailable in this runtime, do not claim a launch; return the exact `/goal` text for the user to run.
@@ -31,7 +33,7 @@ For an explicitly requested new-task launch:
    Launch the native Goal in this task. Do not create another task.
    ```
 
-6. Instruct the destination task to check that its own Goal tools are available, inspect its own Goal state with `get_goal`, preserve and report any conflict, call `create_goal` there with the Goal body without the `/goal` prefix, then call `get_goal` again and report whether the Goal is active.
+6. Instruct the destination task to check that its own Goal tools are available, searching for them if they aren't listed, inspect its own Goal state with `get_goal`, preserve and report any conflict, call `create_goal` there with the Goal body without the `/goal` prefix, then call `get_goal` again and report whether the Goal is active.
 7. Treat task creation as asynchronous. A returned `clientThreadId` is temporary and must not be passed to tools that require `threadId`; wait until the created task exposes its real `threadId` and `hostId`, using `list_threads` to resolve pending creation when needed.
 8. Use `wait_threads` or `read_thread` with the real identifiers to inspect destination activation evidence. If the summary lacks the actual post-creation `get_goal` result, read the destination with `includeOutputs: true`. Confirm an active Goal with the requested objective, budget, and task identity from that state evidence. Task creation or an agent's unsupported active claim is insufficient. If setup or activation is pending, failed, or unobservable, report that exact state; never label it active or silently retry task creation.
 9. Switch the Codex UI with `navigate_to_codex_page` only when the user asks to open or show the new task.

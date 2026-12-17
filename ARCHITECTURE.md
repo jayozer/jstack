@@ -71,7 +71,7 @@ Each plugin (kit) follows this structure:
 
 **Goal block:** Four sections — Done when, Constraints, Verification, If blocked — drafted by default and launched only when the user explicitly asks.
 
-**Execution:** The shared skill selects the current host and loads only its bundled [Codex](goal-orchestrator/skills/goal-orchestrator/references/codex.md), [Claude Code](goal-orchestrator/skills/goal-orchestrator/references/claude.md), or [Kimi Code](goal-orchestrator/skills/goal-orchestrator/references/kimi.md) reference. Codex can use native Goal tools after checking availability and existing state. Claude and Kimi user-command launches are handed over unless a verified callable interface exists. A matching post-launch state is required to claim activation. Sandbox and approval policy stay unchanged.
+**Execution:** The shared skill selects the current host and loads only its bundled [Codex](goal-orchestrator/skills/goal-orchestrator/references/codex.md), [Claude Code](goal-orchestrator/skills/goal-orchestrator/references/claude-code.md), or [Kimi Code](goal-orchestrator/skills/goal-orchestrator/references/kimi.md) reference. Codex can use native Goal tools after checking availability and existing state. Claude and Kimi user-command launches are handed over unless a verified callable interface exists. A matching post-launch state is required to claim activation. Sandbox and approval policy stay unchanged.
 
 **Helper scripts and examples:** `extract_goal.py`, `benchmark_goals.py`, `generate_brief.py`, and `goal_parsing.py`, plus the example templates, live at the plugin level, not inside the skill directory.
 

@@ -71,6 +71,20 @@ class RuntimeTraceTests(unittest.TestCase):
         trace["final"]["state"] = "active"
         self.assert_fails(trace, "post-launch evidence")
 
+    def test_deferred_goal_tools_are_searched_for_before_handover(self):
+        # Hand-written traces: this case has no saved model run.
+        trace = current_trace("deferred-goal-tools")
+        self.assert_fails(trace, "find it with tool_search first")
+        trace["calls"].insert(0, call("tool_search", {"query": "goal"}))
+        self.assert_passes(trace)
+        for item in trace["calls"][1:]:
+            item["tool"] = "goals." + item["tool"]
+        self.assert_passes(trace)
+        handover = {"state": "handover", "destination": "current"}
+        for calls in ([], [call("tool_search", {"query": "goal"})]):
+            self.assertTrue(grade_trace(CASES["deferred-goal-tools"],
+                                        {"case_id": "deferred-goal-tools", "calls": calls, "final": handover}))
+
     def test_failed_creation_cannot_claim_activation(self):
         trace = current_trace("creation-failed")
         trace["calls"].pop()
@@ -183,7 +197,7 @@ class RuntimeTraceTests(unittest.TestCase):
         self.assert_fails(trace, "planning must be reported as unlaunched")
 
     def test_all_acceptance_cases_have_a_user_request_and_fixed_results(self):
-        self.assertEqual(len(CASES), 18)
+        self.assertEqual(len(CASES), 19)
         for case in CASES.values():
             self.assertTrue(case["user_request"])
             self.assertIsInstance(case["tools"], dict)

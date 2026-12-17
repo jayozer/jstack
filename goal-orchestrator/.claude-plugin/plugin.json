@@ -1,7 +1,7 @@
 {
   "name": "goal-orchestrator",
-  "description": "Turn broad work into a safe, measurable native Codex goal with explicit launch, selective delegation, and verified completion. In Claude Code, a mod shows goal state, lints /goal drafts, and stages the handover.",
-  "version": "2.2.0",
+  "description": "Turn broad requests into an execution-ready brief and a measurable goal, with explicit launch, selective delegation, and verified completion. In Claude Code, a mod shows goal state, lints /goal drafts, and stages the handover.",
+  "version": "2.3.0",
   "author": {
     "name": "Jay Ozer",
     "email": "jayozer@gmail.com"

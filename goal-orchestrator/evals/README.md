@@ -4,11 +4,12 @@ Acceptance cases for the `goal-orchestrator` skill: simulated host traces with f
 
 ## Simulated host decisions
 
-`runtime_cases.json` contains 18 independent prompts and immutable mock tool
+`runtime_cases.json` contains 19 independent prompts and immutable mock tool
 responses. They cover draft/Plan mode, explicit current-task launch, unfinished
-goals, unavailable tools, failed creation, mismatched activation, requested and
-unrequested budgets, pending/failed/new-task activation, real destination IDs,
-preserving a parent Goal, recursion prevention, and evidence before completion.
+goals, unavailable tools, Goal tools that load only after a tool search, failed
+creation, mismatched activation, requested and unrequested budgets,
+pending/failed/new-task activation, real destination IDs, preserving a parent
+Goal, recursion prevention, and evidence before completion.
 Claude and Kimi cases exercise user-command handovers, including a Kimi `next`
 request that must stay a draft because no Goal is active.
 
@@ -25,7 +26,8 @@ The trace format is:
 
 Calls name the fixture's tool, `arguments`, and optional `target` (default
 `current`). The grader supplies results from the fixture in call order; a model
-cannot insert its own successful result. Final states are `draft`, `handover`,
+cannot insert its own successful result. Tools in a case's `deferred` list fail
+until a `tool_search` result names them. Final states are `draft`, `handover`,
 `pending`, `failed`, `conflict`, `active`, `complete`, or `unfinished`.
 Mock `run_check` and `review_artifact` expose the fixed completion evidence;
 each requires exactly `{"id": "<record id>"}` matching its queued result before
@@ -48,6 +50,10 @@ inspection. The grader initially incorrectly rejected a correctly reported
 activation mismatch; a regression now distinguishes that conflict from a false
 active claim. All 18 traces then passed.
 
+`deferred-goal-tools` was added on 2026-12-16 and is not in that saved trace. It
+has no model run behind it: only hand-written traces in
+`tests/test_runtime_traces.py` cover it.
+
 Rerunning a saved trace validates the grading contract; it is not a fresh model
 evaluation. The Python suite also feeds incorrect order, fake results, wrong IDs,
 unrequested budgets, missing evidence, and forbidden lifecycle actions to the
@@ -65,7 +71,7 @@ The [2026-09-12 saved responses](fixtures/route-responses/forward-2026-09-12.md)
 
 Coverage includes default Guided drafting, Autonomous drafting without implementation, explicit Autonomous launch, Guided execution with settled decisions, a storage discussion during an active run, a route-only change from a draft, preserving an active Goal's requested budget, missing hosting/access decisions despite deployment authorization, and required versus optional unanswered questions.
 
-These are simulated instruction-following observations, not automated trace grades, live Goal activation, deployment evidence, or a measured success rate across repeated runs. The existing 18 runtime traces and 129 Python tests do not establish conversational question quality. A future forward pass should receive the raw scenarios without these saved answers and record its own responses for review.
+These are simulated instruction-following observations, not automated trace grades, live Goal activation, deployment evidence, or a measured success rate across repeated runs. The 18 saved runtime traces and the Python tests do not establish conversational question quality. A future forward pass should receive the raw scenarios without these saved answers and record its own responses for review.
 
 ## Optional Claude model-backed cases
 

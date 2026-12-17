@@ -36,7 +36,7 @@ Constraints:
 - Follow existing architecture and code style.
 
 Verification:
-- `[VERIFICATION COMMAND]` exits 0; show the command's output.
+- `[VERIFICATION COMMAND]` exits 0; show the line that proves the feature works.
 - The requested behavior and final diff are reviewed directly; show the behavior demonstration and `git diff --stat`.
 
 If blocked:

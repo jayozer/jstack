@@ -36,8 +36,8 @@ Constraints:
 - Keep changes inside [MODULE].
 
 Verification:
-- `[TEST SUITE]` exits 0 and `[LINTER]` passes; show the test summary line and the lint output.
-- `[PERFORMANCE BENCHMARK]` shows no regression; show the benchmark output.
+- `[TEST SUITE]` exits 0 and `[LINTER]` passes; show the test summary line and the linter's no-errors line.
+- `[PERFORMANCE BENCHMARK]` shows no regression; show the before and after figures.
 - The final diff is reviewed for behavior changes; show `git diff --stat`.
 
 If blocked:
@@ -57,8 +57,8 @@ Constraints:
 - Do not change payment API contracts or unrelated modules.
 
 Verification:
-- `pytest -q` exits 0 and `ruff check .` passes; show the test summary line and the lint output.
-- The performance benchmark shows no regression; show the benchmark output.
+- `pytest -q` exits 0 and `ruff check .` passes; show the test summary line and the linter's no-errors line.
+- The performance benchmark shows no regression; show the before and after figures.
 - The final diff is reviewed for behavior changes; show `git diff --stat`.
 
 If blocked:

@@ -169,8 +169,7 @@ or copy such a goal.
 | Note | No `If blocked:` section (optional in `SKILL.md`) |
 
 `evidence` is optional in `references/verification.md`, so a missing or bare value
-is a warning, not an error. If the `TODO.md` change lands and makes it required,
-promote it to an error.
+is a warning, not an error. `SKILL.md` section 4 says what it must name.
 
 The mod shows findings. It never edits the goal.
 
@@ -264,8 +263,8 @@ The draft and check pickers are `Select` elements. The goal text is drawn as
 
 ```text
 goal-orchestrator/
-  .claude-plugin/plugin.json      # 2.2.0; "types": "./types/index.d.ts"; userConfig.guard
-  hooks/hooks.json                # { "modules": ["./register.tsx"] }
+  .claude-plugin/plugin.json      # 2.3.0; "types": "./types/index.d.ts"; userConfig.guard
+  hooks/hooks.json                # { "hooks": {}, "modules": ["./register.tsx"] }
   hooks/register.tsx              # events, band, pane, commands
   hooks/lint.ts                   # block finder and lint; pure, no $
   hooks/infer.ts                  # route, mode, and guard classification; pure
@@ -289,8 +288,8 @@ goal-orchestrator/
 - Submitting `/goal`, or claiming a launch the user did not submit.
 - Committing, pushing, deploying, or changing permissions.
 - Porting the Python helpers beyond the block finder. No `$.process.run`.
-- The `SKILL.md` evidence wording from `TODO.md`.
-- Updating `references/claude.md` for the goal tool; that is a separate change.
+- The `SKILL.md` evidence wording; that landed separately in 2.3.0.
+- Updating `references/claude-code.md` for the goal tool; that is a separate change.
 - `$.model.classify` and `session.append` scanning.
 - Publishing to the claude.ai directory.
 
@@ -324,7 +323,7 @@ goal-orchestrator/
 5. `/goal-orchestrator:goal-orchestrator` still resolves and
    `bash scripts/smoke_test.sh` still passes.
 6. The README says a handover is not an active goal, in the sense of
-   `references/claude.md`.
+   `references/claude-code.md`.
 
 ## Implementation notes
 

@@ -5,8 +5,8 @@ marketplace once, then pick which kits to install — globally or per-repo.
 
 **Supported hosts:** Claude Code and Codex.
 
-Goal Orchestrator also includes Kimi Code instructions and a standalone skill
-installation. Support for the other kits is unchanged.
+Goal Orchestrator also supports Kimi Code as a standalone skill. In any other
+agent it returns the brief and goal text, marked not launched.
 
 ## Projects (plugins)
 

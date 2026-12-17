@@ -38,6 +38,16 @@ if [ ${#VALIDATOR[@]} -eq 0 ]; then
     bad "PyYAML is required to validate the standalone copy"
 elif "${VALIDATOR[@]}" "$KIT/scripts/validate_skills.py" --check-content --skill-dir "$TMP/goal-orchestrator"; then ok; else bad "standalone copy references"; fi
 
+step "2c. A bundled file named like an agent instruction file is rejected"
+touch "$TMP/goal-orchestrator/references/Claude.md"
+if [ ${#VALIDATOR[@]} -eq 0 ]; then
+    echo "   SKIP: PyYAML not installed"
+else
+    OUT="$("${VALIDATOR[@]}" "$KIT/scripts/validate_skills.py" --skill-dir "$TMP/goal-orchestrator" 2>&1)"
+    STATUS=$?
+    if [ "$STATUS" -eq 1 ] && echo "$OUT" | grep -q 'Claude.md: named like an agent instruction file'; then ok; else bad "instruction-file name accepted (exit $STATUS)"; fi
+fi
+
 step "3. Standard-library parser and benchmark regressions"
 if python3 -m unittest discover -s "$KIT/tests" -p 'test_*.py'; then ok; else bad "unittest regressions"; fi
 

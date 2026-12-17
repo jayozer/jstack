@@ -87,7 +87,7 @@ describe('lint rules', () => {
     ])
   })
 
-  test('verification.md examples: a record without evidence is a warning, not an error', () => {
+  test('a record without evidence is a warning, not an error', () => {
     const lint = lintOne(goal(['Command: {"command": "pytest -q tests/auth", "cwd": ".", "expected_exit": 0}']))
     expect(lint.errors).toBe(0)
     expect(lint.warnings).toBe(1)

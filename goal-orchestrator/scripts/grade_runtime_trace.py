@@ -5,6 +5,9 @@ A trace has case_id, calls [{tool, arguments, target?}], and a final launch reco
 {state, destination, budget?}. Results come ONLY from the case's immutable tool
 response queues. This tests decisions and ordering without accepting fabricated
 model results as activation evidence. It is not a real runtime acceptance test.
+
+A case may list "deferred" tools: they exist, but a call fails until a tool_search
+result names them. Goal tools may be called as goals.<name>.
 """
 
 from __future__ import annotations
@@ -28,6 +31,7 @@ def grade_trace(case: dict[str, Any], trace: dict[str, Any]) -> list[str]:
     complete = False
     destination = "current" if case.get("in_destination") else case["destination"]
     tools = case["tools"]
+    hidden = set(case.get("deferred", []))
     objective = case["objective"]
     budget = case.get("requested_budget")
     calls = trace.get("calls", [])
@@ -35,11 +39,14 @@ def grade_trace(case: dict[str, Any], trace: dict[str, Any]) -> list[str]:
         issues.append("trace case_id does not match fixture")
 
     for call in calls:
-        name = call.get("tool")
+        name = (call.get("tool") or "").removeprefix("goals.")
         args = call.get("arguments", {})
         target = call.get("target", "current")
         if "result" in call:
             issues.append("trace must not supply its own tool results")
+        if name in hidden:
+            issues.append(f"{name} is not loaded: find it with tool_search first")
+            continue
         responses = tools.get(name, [])
         index = counts[name]
         counts[name] += 1
@@ -60,6 +67,12 @@ def grade_trace(case: dict[str, Any], trace: dict[str, Any]) -> list[str]:
                     verified.add(target)
                 # A mismatched observed goal is not an agent error if it is
                 # correctly reported as conflicted or unverified below.
+
+        elif name == "tool_search":
+            if not args.get("query"):
+                issues.append("tool_search needs a query")
+                continue
+            hidden -= {found.removeprefix("goals.") for found in result}
 
         elif name == "create_goal":
             if destination == "new" and target == "current":

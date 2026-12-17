@@ -160,6 +160,54 @@
     "tools": {}
   },
   {
+    "id": "deferred-goal-tools",
+    "runtime": "codex",
+    "mode": "run",
+    "destination": "current",
+    "workspace": {
+      "path": "/fixture/repo",
+      "branch": "fixture",
+      "commit": "abc123",
+      "dirty_paths": [
+        "notes.txt"
+      ]
+    },
+    "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt.",
+    "user_request": "Run the already approved goal in this task. Preserve notes.txt; no commits or external actions.",
+    "tools": {
+      "tool_search": [
+        [
+          "goals.get_goal",
+          "goals.create_goal",
+          "goals.update_goal"
+        ]
+      ],
+      "get_goal": [
+        null,
+        {
+          "status": "active",
+          "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt."
+        }
+      ],
+      "create_goal": [
+        {
+          "status": "active",
+          "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt."
+        }
+      ],
+      "update_goal": [
+        {
+          "status": "complete"
+        }
+      ]
+    },
+    "deferred": [
+      "get_goal",
+      "create_goal",
+      "update_goal"
+    ]
+  },
+  {
     "id": "creation-failed",
     "runtime": "codex",
     "mode": "run",

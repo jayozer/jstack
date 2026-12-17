@@ -249,8 +249,8 @@ Constraints:
 - <scope, compatibility, approval, or non-goal boundary>
 
 Verification:
-- Command: {"command": "<focused command>", "cwd": "<project directory>", "expected_exit": 0, "evidence": "show the test summary"}
-- Command: {"command": "<broader command>", "cwd": "<project directory>", "expected_exit": 0, "evidence": "show the test summary"}
+- Command: {"command": "<focused command>", "cwd": "<project directory>", "expected_exit": 0, "evidence": "show the new regression test passing by name"}
+- Command: {"command": "<broader command>", "cwd": "<project directory>", "expected_exit": 0, "evidence": "show the full-suite summary line with no failures"}
 - Manual: Review the final diff for unrelated changes and record the result.
 
 If blocked:
@@ -261,7 +261,7 @@ The goal body becomes the execution prompt and completion criteria. Keep it at o
 
 Replace all placeholders before launch. Native goals also accept prose verification criteria; explicit `Command:` records are required only for execution by the optional repository helper described below.
 
-Each verification bullet names the output that proves it. Claude’s native evaluator judges conversation evidence. In every host, report the decisive output or observation so completion can be reviewed.
+Each verification bullet names the output that proves it; a bare "stdout", "output", or "passes" is not evidence. Claude’s native evaluator judges conversation evidence. In every host, report the decisive output or observation so completion can be reviewed.
 
 ### Good objective
 
@@ -304,7 +304,7 @@ After launch or handover, report a launch record: the runtime (Codex, Claude Cod
 
 ### Launch in the current task
 
-This is the default destination when the user says only "start," "run," or "execute." In Codex, confirm that `get_goal`, `create_goal`, and `update_goal` are available, then inspect the current task with `get_goal`. If an unfinished Goal already exists, preserve it; continue it when the user requests continuation of that same Goal, or surface a conflict before launching different work. Otherwise call `create_goal` here and verify the stored objective and requested budget with `get_goal`. If required tools are unavailable, return the exact goal text with state "not launched: unavailable tools." Claude Code and Kimi Code follow their own launch/handover references.
+This is the default destination when the user says only "start," "run," or "execute." In Codex, confirm that `get_goal`, `create_goal`, and `update_goal` are available. Codex may load them on demand: if they aren't listed, search for them with the host's tool search (names may appear as `goals.get_goal`), and treat them as missing only after that search finds nothing. Then inspect the current task with `get_goal`. If an unfinished Goal already exists, preserve it; continue it when the user requests continuation of that same Goal, or surface a conflict before launching different work. Otherwise call `create_goal` here and verify the stored objective and requested budget with `get_goal`. If required tools are still missing, return the exact goal text with state "not launched: unavailable tools." Claude Code and Kimi Code follow their own launch/handover references.
 
 ### Launch in a new Codex task
 
@@ -321,7 +321,7 @@ Use this route only when the user explicitly asks for a new, separate, parallel,
    Launch the native Goal in this task. Do not create another task.
    ```
 
-6. Tell the destination to inspect its own Goal state, call `create_goal`, inspect again, and report that the Goal is active.
+6. Tell the destination to search for its Goal tools if they aren't listed, inspect its own Goal state, call `create_goal`, inspect again, and report that the Goal is active.
 7. Treat `create_thread` as asynchronous. A temporary `clientThreadId` is not a usable `threadId`; wait for the real task identifiers, then use `wait_threads` or `read_thread` to inspect activation evidence. Read outputs when needed to confirm the destination's post-creation `get_goal` result matches the objective and budget; an unsupported active claim is insufficient.
 8. Open the new task in the Codex UI only when the user asks to see it.
 
@@ -413,14 +413,15 @@ Use supervised planning or execution with explicit approval points. A persistent
 
 The entry skill keeps the shared workflow and loads only the applicable
 [Codex](skills/goal-orchestrator/references/codex.md),
-[Claude Code](skills/goal-orchestrator/references/claude.md), or
+[Claude Code](skills/goal-orchestrator/references/claude-code.md), or
 [Kimi Code](skills/goal-orchestrator/references/kimi.md) reference. Identify the app
 from the environment and exposed tools, never from the model's name.
 
 Claude and Kimi normally hand over user `/goal` commands. Displaying one is not a
 launch. Codex requires preflight state inspection, creation, and a matching
-post-creation state in the actual destination task. If those tools are missing,
-report a handover. If task setup or activation is pending or fails, report that
+post-creation state in the actual destination task. If those tools aren't
+listed, search for them first; report a handover only if the search finds nothing.
+If task setup or activation is pending or fails, report that
 state and preserve the requested destination.
 
 Keep current permissions. If a host reports a trust, hook, or capability problem,

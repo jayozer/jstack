@@ -138,7 +138,7 @@ class GoalOrchestratorLaunchRoutingTests(unittest.TestCase):
         ).read_text(encoding="utf-8")
         # These are documentation tripwires; runtime behavior is checked by the
         # separate trace acceptance cases, not inferred from these strings.
-        for runtime in ("codex", "claude"):
+        for runtime in ("codex", "claude-code"):
             cls.skill += (ROOT / "skills" / "goal-orchestrator" / "references" / f"{runtime}.md").read_text(encoding="utf-8")
         cls.metadata = (
             ROOT / "skills" / "goal-orchestrator" / "agents" / "openai.yaml"

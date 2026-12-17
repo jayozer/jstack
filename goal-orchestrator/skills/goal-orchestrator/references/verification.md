@@ -4,13 +4,13 @@ Use one `Verification:` bullet per executable check or human criterion. A file m
 
 ```text
 Verification:
-- Command: {"command": "pytest -q", "cwd": ".", "expected_exit": 0, "evidence": "show the test summary"}
-- Command: {"command": "pytest -q tests/auth", "cwd": ".", "expected_exit": 0}
+- Command: {"command": "pytest -q", "cwd": ".", "expected_exit": 0, "evidence": "show the summary line with the passed count and no failures"}
+- Command: {"command": "pytest -q tests/auth", "cwd": ".", "expected_exit": 0, "evidence": "show the tests/auth passed count"}
 - File: Inspect `scripts/setup.sh` and cite the lines that preserve existing data.
 - Manual: Confirm the documented navigation matches the two supplied screenshots; record the comparison.
 ```
 
-`Command:` takes a single-line JSON object. `command` and `cwd` are required nonempty strings. The optional `expected_exit` defaults to `0` and must be an integer from 0 to 255. Optional `evidence` names output to surface. Every check is required. Unknown or duplicate fields and malformed records are errors. Keep command bytes intact, including quoting and punctuation. Use JSON escaping inside strings; do not wrap the record in Markdown backticks.
+`Command:` takes a single-line JSON object. `command` and `cwd` are required nonempty strings. The optional `expected_exit` defaults to `0` and must be an integer from 0 to 255. Optional `evidence` names what the output must show: the summary line, printed value, exit code, or file content to quote. A bare "stdout", "output", or "passes" is not evidence. Every check is required. Unknown or duplicate fields and malformed records are errors. Keep command bytes intact, including quoting and punctuation. Use JSON escaping inside strings; do not wrap the record in Markdown backticks.
 
 Each record retains its declared directory. For the repository helper, a relative `cwd` resolves against the goal file's directory, or the invocation directory for literal goals; `--cwd` explicitly supplies a different base. Absolute directories stay absolute. The execution plan shows resolved directories and source files. The same command in two directories is two executions; exact command/directory pairs execute once and every record's expected status is evaluated independently.
 

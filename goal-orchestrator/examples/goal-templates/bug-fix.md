@@ -35,7 +35,7 @@ Constraints:
 - Make minimal changes and do not modify unrelated code.
 
 Verification:
-- `[VERIFICATION COMMAND]` exits 0; show the command's output.
+- `[VERIFICATION COMMAND]` exits 0; show the line that proves the fix.
 - The final diff contains no unrelated changes; show `git diff --stat`.
 
 If blocked:
@@ -56,7 +56,7 @@ Constraints:
 
 Verification:
 - `pytest -q tests/test_image_processing.py` exits 0; show the passing test count.
-- The original reproduction and final diff are reviewed; show the reproduction output and `git diff --stat`.
+- The original reproduction and final diff are reviewed; show the open-handle count from the reproduction and `git diff --stat`.
 
 If blocked:
 - If the leak persists after two profiling passes, report the profiler output and ask before upgrading the image library.

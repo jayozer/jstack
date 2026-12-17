@@ -206,7 +206,7 @@ No output with exit status 0 means the directories match. Check skill discovery 
 Load only the matching reference:
 
 - [Codex](skills/goal-orchestrator/references/codex.md): native tool preflight, active-goal conflicts, current/new-task activation, budgets, and blocked-state rules.
-- [Claude Code](skills/goal-orchestrator/references/claude.md): user-command handover, transcript evidence, replacement, hooks/trust, and textual stops.
+- [Claude Code](skills/goal-orchestrator/references/claude-code.md): user-command handover, transcript evidence, replacement, hooks/trust, and textual stops.
 - [Kimi Code](skills/goal-orchestrator/references/kimi.md): status/pause/resume/cancel/replace/next, queues, prompt-mode outcomes, and skill discovery.
 
 If the runtime or required capabilities are unavailable, return the prepared
@@ -237,7 +237,7 @@ marked early access and may change between releases.
 does only fill the prompt box; you read the text and press Enter. The mod
 reports what it observed (a draft, a `/goal` you ran, a `/goal clear`) and never
 says a goal is active. Claude Code shows that itself, as described in the
-[Claude Code runtime reference](skills/goal-orchestrator/references/claude.md).
+[Claude Code runtime reference](skills/goal-orchestrator/references/claude-code.md).
 
 **Guard.** In `/config`, the goal-orchestrator "Draft-mode guard" row:
 
@@ -299,7 +299,7 @@ or Kimi lifecycle filtering; extraction does not launch or manage goals.
 To run a check, declare it explicitly in a `Verification:` bullet:
 
 ```text
-- Command: {"command": "python3 -m unittest discover -s tests", "cwd": ".", "expected_exit": 0, "evidence": "show the unittest summary"}
+- Command: {"command": "python3 -m unittest discover -s tests", "cwd": ".", "expected_exit": 0, "evidence": "show the Ran N tests line and the final OK"}
 - File: Inspect `setup.sh`; cite the relevant lines without running it.
 - Manual: Compare the rendered page with the approved screenshot and record differences.
 ```
