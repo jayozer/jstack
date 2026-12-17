@@ -27,7 +27,7 @@ The skill works across coding, research, documentation, design, and other bounde
 
 In draft mode nothing is launched on any host. When you ask for a run, the skill picks a path by what the agent can do:
 
-1. **The agent has goal tools:** it checks for an unfinished goal, creates yours, reads it back, and works under it.
+1. **The agent has tools to read, create, and complete a goal:** it checks for an unfinished goal, creates yours, reads it back, and works under it.
 2. **Only you can type `/goal`:** it hands you the exact text and stops. If nobody can type it (`claude -p`, `opencode run`, a subagent), it uses path 3.
 3. **There is no native goal:** it does the authorized work in the session from the brief, checks every criterion, and says that nothing continues the work after the session stops. It also uses this path on any host when you say to go ahead without a goal.
 

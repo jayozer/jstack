@@ -17,9 +17,9 @@ not change.
 
 ## Run the launch paths in real hosts
 
-2.4.0 picks a launch path by what the agent can do. On 2026-12-16 each path 1 and
-path 3 host in the README table fixed one small bug in a non-interactive run. The new
-trace cases have hand-written traces only. Still to do, with authorized model runs:
+2.4.0 picks a launch path by what the agent can do. On 2026-12-16 Codex, Claude
+Code, Kimi Code, Muse Code, and OpenCode each fixed one small bug in a
+non-interactive run. The new trace cases have hand-written traces only. Still to do, with authorized model runs:
 
 - the handover in an interactive Claude Code or OpenCode session, with the user
   submitting `/goal`, and the mod's panel and guard in a real terminal;

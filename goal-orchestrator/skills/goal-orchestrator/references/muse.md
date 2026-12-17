@@ -4,7 +4,7 @@ Read this only in Muse Code. Last checked: 2026-12-16 against Muse Code 1.5.0 an
 
 ## Launch
 
-Muse Code lists `get_goal`, `create_goal`, and `update_goal`, shown as `muse.get_goal` and so on. Use launch path 1:
+Muse Code lists `get_goal`, `create_goal`, and `update_goal`, shown as `muse.get_goal` and so on. When all three are available, use launch path 1, unless the user declined a native goal (path 3):
 
 1. Read each tool's current schema before calling it. Don't assume Codex's or Kimi's argument names.
 2. Inspect state with `get_goal`. Preserve an unfinished goal and report the conflict.

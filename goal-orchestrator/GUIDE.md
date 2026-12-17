@@ -304,7 +304,7 @@ After launch or handover, report a launch record: the runtime, launch path, and 
 
 ### Launch in the current task
 
-This is the default destination when the user says only "start," "run," or "execute." In Codex, confirm that `get_goal`, `create_goal`, and `update_goal` are available. Codex may load them on demand: if they aren't listed, search for them with the host's tool search (names may appear as `goals.get_goal`), and treat them as missing only after that search finds nothing. Then inspect the current task with `get_goal`. If an unfinished Goal already exists, preserve it; continue it when the user requests continuation of that same Goal, or surface a conflict before launching different work. Otherwise call `create_goal` here and verify the stored objective and requested budget with `get_goal`. If required tools are still missing, return the exact goal text with state "not launched: unavailable tools." Other hosts follow their own references.
+This is the default destination when the user says only "start," "run," or "execute." In Codex, confirm that `get_goal`, `create_goal`, and `update_goal` are available. Codex may load them on demand: if they aren't listed, search for them with the host's tool search (names may appear as `goals.get_goal`), and treat them as missing only after that search finds nothing. Then inspect the current task with `get_goal`. If an unfinished Goal already exists, preserve it; continue it when the user requests continuation of that same Goal, or surface a conflict before launching different work. Otherwise call `create_goal` here and verify the stored objective and requested budget with `get_goal`. If required tools are still missing, return the exact goal text with state "not launched: unavailable tools," or do the work from the brief when nobody can type `/goal` ([path 3](#select-the-host-before-launch)). Other hosts follow their own references.
 
 ### Launch in a new Codex task
 
@@ -421,8 +421,8 @@ The entry skill keeps the shared workflow and loads one reference:
 app from the environment and exposed tools, never from the model's name.
 
 For an explicit run, what the agent can do picks the launch path. If you say to go
-ahead without a native goal, that comes first: the agent uses path 3 on any host,
-after checking for an unfinished goal.
+ahead without a native goal, that comes first: the agent uses path 3 on any host and
+creates no goal. It still checks for an unfinished goal, and stops to report one.
 
 1. **Goal tools that read, create, and complete a goal** (Codex, Kimi, and Muse have
    them): inspect state, preserve an unfinished goal, create the goal, read it back,

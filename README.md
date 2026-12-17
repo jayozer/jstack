@@ -7,8 +7,9 @@ marketplace once, then pick which kits to install — globally or per-repo.
 
 Goal Orchestrator also works as a standalone skill in Kimi Code, Muse Code,
 OpenCode, Google Antigravity, Grok Build and Cursor, GitHub Copilot CLI, Pi, and
-other agents that load skills. It was tested live in Codex and Claude Code; support
-for the rest comes from a capability check or their docs. See
+other agents that load skills. It was tested live in Codex, Claude Code, Kimi Code,
+Muse Code, and OpenCode, in non-interactive runs on one small bug fix; support for
+the rest comes from their docs. See
 [hosts and launch paths](goal-orchestrator/README.md#hosts-and-launch-paths).
 
 ## Projects (plugins)

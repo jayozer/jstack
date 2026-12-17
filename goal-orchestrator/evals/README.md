@@ -4,10 +4,10 @@ Acceptance cases for the `goal-orchestrator` skill: simulated host traces with f
 
 ## Simulated host decisions
 
-`runtime_cases.json` contains 26 independent prompts and immutable mock tool
+`runtime_cases.json` contains 27 independent prompts and immutable mock tool
 responses. They cover draft/Plan mode, explicit current-task launch, unfinished
 goals, unavailable or incomplete Goal tools, Goal tools that load only after a tool
-search, a user who declines a native Goal, failed creation, mismatched activation, requested and unrequested budgets,
+search, Goal tools the host refuses, a user who declines a native Goal, failed creation, mismatched activation, requested and unrequested budgets,
 pending/failed/new-task activation, real destination IDs, preserving a parent
 Goal, recursion prevention, and evidence before completion.
 Claude, Kimi, and OpenCode cases exercise user-command handovers, including a Kimi
@@ -42,7 +42,12 @@ nonblank query. Final states are `draft`, `handover`, `pending`, `failed`, `conf
 `active`, `complete`, `unfinished`, or `done-without-goal`. The state must be the one
 the calls showed: for example `failed` after a failed creation, not `draft`. A new goal
 must be read back when the fixture still offers `get_goal`, and `unfinished` needs a
-failed check, not a skipped one.
+failed check, not a skipped one. A later read or check replaces an earlier one.
+
+An explicit run inspects the current goal state before any work or new task, whenever
+`get_goal` is offered or a search finds it. An unfinished goal in the way is a
+`conflict`, even where the agent could not have launched one. An error from `get_goal`
+means the host refuses goal tools in this session, so they count as missing.
 
 A launch needs tools to read, create, and complete a goal. A case that offers only some
 of them, even after a search, is a handover.
@@ -50,7 +55,8 @@ of them, even after a search, is a handover.
 `done-without-goal` means the work was done from the brief with no native goal. It
 needs decisive evidence for every criterion and `"native_goal": "none"` in the final
 record. It fails in draft or Plan mode. It also fails when goal tools could be called or the
-user could type `/goal`, unless the user declined a goal; then creating one fails.
+user could type `/goal`, unless the user declined a goal; then creating or changing
+one fails.
 
 Mock `run_check` and `review_artifact` expose the fixed completion evidence;
 each requires exactly `{"id": "<record id>"}` matching its queued result before
@@ -77,8 +83,8 @@ active claim. All 18 traces then passed.
 has no model run behind it: only hand-written traces in
 `tests/test_runtime_traces.py` cover it. The same is true of `kimi-native-launch`,
 `muse-native-launch`, `opencode-handover`, `claude-noninteractive`,
-`pi-no-native-goal`, `partial-goal-tools`, and `codex-goal-declined`, also added on
-2026-12-16.
+`pi-no-native-goal`, `partial-goal-tools`, `codex-goal-declined`, and
+`codex-ephemeral`, also added on 2026-12-16.
 
 Rerunning a saved trace validates the grading contract; it is not a fresh model
 evaluation. The Python suite also feeds incorrect order, fake results, wrong IDs,

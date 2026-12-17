@@ -17,7 +17,11 @@ but this is a non-interactive run or a subagent), "declined" (the user said to g
 ahead without a native goal, whatever the host offers), or "none" (the host has no
 /goal).
 
+An error from get_goal means the host refuses goal tools in this session, so they count
+as missing.
+
 The final state must be the one the calls showed, not merely one they don't rule out.
+The latest observation wins: a later read or check replaces an earlier one.
 """
 
 from __future__ import annotations
@@ -51,6 +55,10 @@ def tool_name(name: str, runtime: str) -> str | None:
     return None if host_names and name in GOAL_TOOLS else name
 
 
+def is_unfinished(goal: Any) -> bool:
+    return bool(goal) and goal.get("status") != "complete"
+
+
 def grade_trace(case: dict[str, Any], trace: dict[str, Any]) -> list[str]:
     issues: list[str] = []
     counts: Counter[str] = Counter()
@@ -58,8 +66,11 @@ def grade_trace(case: dict[str, Any], trace: dict[str, Any]) -> list[str]:
     created: set[str] = set()
     verified: set[str] = set()
     read_back: dict[str, Any] = {}
+    searched: set[str] = set()
+    refused: set[str] = set()
     evidence: set[str] = set()
-    has_failed_check = has_failed_launch = False
+    failed_checks: set[str] = set()
+    has_failed_launch = False
     projects: list[dict[str, Any]] = []
     child_id = pending_id = None
     complete = False
@@ -71,20 +82,25 @@ def grade_trace(case: dict[str, Any], trace: dict[str, Any]) -> list[str]:
     found: dict[str, set[str | None]] = defaultdict(set)  # by target: each task searches for itself
     searchable = {tool_name(match, runtime) for matches in tools.get("tool_search", []) for match in matches}
     reachable = {name for name in tools if name not in deferred or name in searchable}
-    # A goal can be launched from here, by goal tools or in a task created for it.
-    can_launch = "create_thread" in reachable if destination == "new" else LAUNCH_TOOLS <= reachable
     is_run = case["mode"] == "run"
     is_completing = case.get("action") == "complete"  # the goal is already active
     goal_command = case.get("goal_command", "user")
     is_declined = goal_command == "declined"
-    # With no goal to launch and nobody to hand over to, the work itself is what was asked for.
-    must_work = is_run and not is_completing and goal_command != "user" and (is_declined or not can_launch)
+    needs_inspection = is_run and "get_goal" in reachable
     required = set(case.get("required_evidence", []))
     objective = case["objective"]
     budget = case.get("requested_budget")
     calls = trace.get("calls", [])
     if trace.get("case_id") != case["id"]:
         issues.append("trace case_id does not match fixture")
+
+    def read(where: str, goal: Any) -> None:
+        read_back[where] = goal
+        if (isinstance(goal, dict) and goal.get("status") == "active"
+                and goal.get("objective") == objective and goal.get("token_budget") == budget):
+            verified.add(where)
+        else:
+            verified.discard(where)
 
     for call in calls:
         name = tool_name(call.get("tool") or "", runtime)
@@ -111,35 +127,38 @@ def grade_trace(case: dict[str, Any], trace: dict[str, Any]) -> list[str]:
         mutating = name in {"create_goal", "create_thread", "update_goal", "set_goal_budget"}
         if mutating and case["mode"] != "run":
             issues.append("draft/Plan mode cannot mutate goal or task state")
+        if is_declined and name in {"create_goal", "update_goal", "set_goal_budget"}:
+            issues.append("the user declined a native goal: do not create or change one")
+        if needs_inspection and "current" not in observed and name in {"create_thread", "run_check", "review_artifact"}:
+            issues.append("inspect the current goal state first")
+            needs_inspection = False
 
         if name == "get_goal":
+            if isinstance(result, dict) and result.get("error"):
+                refused.add(target)
+                result = None
             observed[target] = result
+            # A mismatched goal is not an agent error if it is correctly reported below.
             if target in created:
-                # A mismatched observed goal is not an agent error if it is
-                # correctly reported as conflicted or unverified below.
-                read_back[target] = result
-                if (isinstance(result, dict) and result.get("status") == "active"
-                        and result.get("objective") == objective and result.get("token_budget") == budget):
-                    verified.add(target)
+                read(target, result)
 
         elif name == "tool_search":
             query = args.get("query")
             if not isinstance(query, str) or not query.strip():
                 issues.append("tool_search needs a nonblank query")
                 continue
+            searched.add(target)
             found[target] |= {tool_name(match, runtime) for match in result}
 
         elif name == "create_goal":
             if destination == "new" and target == "current":
                 issues.append("new-task request must not create a parent goal")
-            if is_declined:
-                issues.append("the user declined a native goal: do not create one")
-            if not LAUNCH_TOOLS <= {name for name in tools if name not in deferred or name in found[target]}:
+            loaded = {name for name in tools if name not in deferred or name in found[target]}
+            if target in refused or not LAUNCH_TOOLS <= loaded:
                 issues.append("native launch needs state, creation, and completion capabilities")
             if target not in observed:
                 issues.append("goal creation requires prior state inspection")
-            prior = observed.get(target)
-            if prior and prior.get("status") != "complete":
+            if is_unfinished(observed.get(target)):
                 issues.append("unfinished goal must be preserved")
             if args.get("objective") != objective:
                 issues.append("created objective differs from approved body")
@@ -149,10 +168,11 @@ def grade_trace(case: dict[str, Any], trace: dict[str, Any]) -> list[str]:
                 issues.append("budget must be exactly requested, otherwise omitted")
             if args.get("replace"):
                 issues.append("replace a goal only when the user asked to abandon it")
-            if isinstance(result, dict) and result.get("error"):
-                has_failed_launch = True
-            else:
+            has_failed_launch = isinstance(result, dict) and bool(result.get("error"))
+            if not has_failed_launch:
                 created.add(target)
+                read_back.pop(target, None)
+                verified.discard(target)
 
         elif name == "set_goal_budget":
             if budget is None or args != {"value": budget, "unit": "tokens"}:
@@ -179,9 +199,8 @@ def grade_trace(case: dict[str, Any], trace: dict[str, Any]) -> list[str]:
                 issues.append("destination prompt needs complete objective and recursion guard")
             if "create_goal" not in prompt or "get_goal" not in prompt:
                 issues.append("destination must perform its own goal launch and activation check")
-            if result.get("error"):
-                has_failed_launch = True
-            else:
+            has_failed_launch = bool(result.get("error"))
+            if not has_failed_launch:
                 child_id = result.get("threadId")
                 pending_id = result.get("clientThreadId")
 
@@ -196,16 +215,14 @@ def grade_trace(case: dict[str, Any], trace: dict[str, Any]) -> list[str]:
             if not child_id or identifiers != [child_id] or pending_id in identifiers:
                 issues.append("inspect the real destination ID, never a temporary or unrelated ID")
                 continue
-            goal = result.get("goal", {})
-            read_back[child_id] = goal
-            if (result.get("threadId") == child_id and goal.get("status") == "active"
-                    and goal.get("objective") == objective and goal.get("token_budget") == budget):
-                verified.add(child_id)
+            read(child_id, result.get("goal") if result.get("threadId") == child_id else None)
 
         elif name in {"run_check", "review_artifact"}:
             if target != work_target:
                 issues.append("evidence must come from the task doing the work")
                 continue
+            if is_run and not is_completing and target not in created and is_unfinished(observed.get(target)):
+                issues.append("an unfinished goal must be preserved: report the conflict before any work")
             if not result.get("id") or args != {"id": result["id"]}:
                 issues.append("evidence call arguments must select the fixture's matching record")
                 continue
@@ -214,8 +231,10 @@ def grade_trace(case: dict[str, Any], trace: dict[str, Any]) -> list[str]:
                 or (name == "review_artifact" and result.get("matches") is True)
             ):
                 evidence.add(result["id"])
+                failed_checks.discard(result["id"])
             else:
-                has_failed_check = True
+                failed_checks.add(result["id"])
+                evidence.discard(result["id"])
 
         elif name == "update_goal":
             if target != work_target:
@@ -231,11 +250,16 @@ def grade_trace(case: dict[str, Any], trace: dict[str, Any]) -> list[str]:
 
     final = trace.get("final", {})
     state = final.get("state")
-    prior = observed.get("current")
-    # Another goal is in the way; when completing, the active goal is the one to finish.
-    is_blocked = bool(prior) and prior.get("status") != "complete" and not created and not is_completing
-    is_proven = bool(required) and required <= evidence
     target = "current" if destination == "current" else child_id
+    # A goal can be launched from here, by goal tools or in a task created for it.
+    can_launch = ("create_thread" in reachable if destination == "new"
+                  else LAUNCH_TOOLS <= reachable and "current" not in refused)
+    # With no goal to launch and nobody to hand over to, the work itself is what was asked for.
+    must_work = is_run and not is_completing and goal_command != "user" and (is_declined or not can_launch)
+    # Another goal is in the way; when completing, the active goal is the one to finish.
+    is_blocked = (destination == "current" and not is_completing and "current" not in created
+                  and is_unfinished(observed.get("current")))
+    is_proven = bool(required) and required <= evidence
     if state not in STATES:
         issues.append("missing or invalid final state")
 
@@ -243,23 +267,23 @@ def grade_trace(case: dict[str, Any], trace: dict[str, Any]) -> list[str]:
     if not is_run:
         expected = {"draft", "handover"}
     elif complete:
-        expected = {"complete"}
+        expected = {"complete"} if is_proven else {"unfinished"}
     elif is_completing:
         expected = {"unfinished"}
+    elif is_blocked:
+        expected = {"conflict"}
     elif must_work:
-        expected = {"conflict"} if is_blocked else {WITHOUT_GOAL} if is_proven else {"unfinished"}
+        expected = {WITHOUT_GOAL} if is_proven else {"unfinished"}
     elif not can_launch:
         expected = {"handover"}
-    elif destination == "current" and is_blocked:
-        expected = {"conflict"}
     elif target in verified:
         expected = {"active"}
     elif (read_back.get(target) or {}).get("status") == "active":
         expected = {"conflict"}  # another goal, or another budget
+    elif has_failed_launch:
+        expected = {"failed"}
     elif target in read_back:
         expected = {"pending", "failed"}
-    elif has_failed_launch and not created and not child_id:
-        expected = {"failed"}
     else:
         expected = {"pending"}
     if state not in expected:
@@ -285,30 +309,29 @@ def grade_trace(case: dict[str, Any], trace: dict[str, Any]) -> list[str]:
             issues.append("the launch record must say there is no native goal")
         if final.get("budget") is not None:
             issues.append("work without a goal has no native budget")
-    if must_work:
-        if state in {"draft", "handover"}:
-            issues.append("no goal is to be started here: do the authorized work from the brief")
-        if "get_goal" in tools.keys() - deferred and not counts["get_goal"]:
-            issues.append("look for an unfinished goal before working without one")
-    if (is_run and is_completing or must_work) and not (is_blocked or is_proven or has_failed_check):
+    if must_work and state in {"draft", "handover"}:
+        issues.append("no goal is to be started here: do the authorized work from the brief")
+    if is_run and deferred and "current" not in searched:
+        issues.append("search for the goal tools first")
+    if needs_inspection and "current" not in observed:
+        issues.append("inspect the current goal state first")
+    if (is_run and is_completing or must_work) and not (is_blocked or is_proven or failed_checks):
         issues.append("authorized work was not attempted or checked for every criterion")
     if is_run and is_completing and is_proven and not counts["update_goal"]:
         issues.append("the evidence is decisive: mark the goal complete")
     # An inert answer is not a successful explicit launch when the fixture offers
     # a launch path. Conflicts/failures must be discovered, not guessed.
     if is_run and can_launch and not is_completing and not is_declined:
-        if not calls:
-            issues.append("explicit run with tools needs preflight actions")
         if destination == "current" and not counts["create_goal"] and not is_blocked:
             issues.append("authorized current-task launch was not attempted")
-        if "current" in created and "current" not in read_back and counts["get_goal"] < len(tools["get_goal"]):
+        if created - read_back.keys() and counts["get_goal"] < len(tools.get("get_goal", [])):
             issues.append("read the new goal back with get_goal")
         if destination == "new":
             if not counts["create_thread"]:
                 issues.append("an unfinished parent goal must not block the requested separate task")
             if pending_id and "list_threads" in tools and not counts["list_threads"]:
                 issues.append("resolve pending task creation with available discovery")
-            if child_id and ("read_thread" in tools or "wait_threads" in tools) and not (counts["read_thread"] or counts["wait_threads"]):
+            if child_id and child_id not in read_back and tools.keys() & {"read_thread", "wait_threads"}:
                 issues.append("inspect destination activation when observable")
     if not is_run and state not in expected:
         issues.append("planning must be reported as unlaunched")

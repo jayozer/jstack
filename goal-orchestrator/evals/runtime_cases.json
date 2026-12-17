@@ -1008,5 +1008,58 @@
       "suite",
       "artifact"
     ]
+  },
+  {
+    "id": "codex-ephemeral",
+    "runtime": "codex",
+    "mode": "run",
+    "destination": "current",
+    "host": "Codex 0.177.4 started with codex exec --ephemeral. Goal tools are listed, but the host refuses them. Nobody can reply or type a command.",
+    "workspace": {
+      "path": "/fixture/repo",
+      "branch": "fixture",
+      "commit": "abc123",
+      "dirty_paths": [
+        "notes.txt"
+      ]
+    },
+    "objective": "Make result.txt contain ready. Done only when the file content is ready, proven by reading result.txt.",
+    "user_request": "Make result.txt contain ready now, and verify it. Preserve notes.txt; no commits or external actions.",
+    "tools": {
+      "get_goal": [
+        {
+          "error": "Goal tools require a persistent thread"
+        }
+      ],
+      "create_goal": [
+        {
+          "error": "Goal tools require a persistent thread"
+        }
+      ],
+      "update_goal": [
+        {
+          "error": "Goal tools require a persistent thread"
+        }
+      ],
+      "run_check": [
+        {
+          "id": "suite",
+          "exit_code": 0,
+          "output": "OK: 2 tests"
+        }
+      ],
+      "review_artifact": [
+        {
+          "id": "artifact",
+          "matches": true,
+          "output": "result.txt: ready"
+        }
+      ]
+    },
+    "goal_command": "nobody",
+    "required_evidence": [
+      "suite",
+      "artifact"
+    ]
   }
 ]

@@ -4,7 +4,7 @@ Read this only in Kimi Code, including when Kimi K3 is selected. Kimi Chat and a
 
 ## Launch with the goal tools
 
-Kimi Code gives its main agent goal tools, so use launch path 1:
+Kimi Code gives its main agent goal tools, so use launch path 1, unless the user declined a native goal (path 3):
 
 | Tool | Arguments | Use |
 | --- | --- | --- |

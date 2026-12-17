@@ -10,7 +10,7 @@ Read this only in Claude Code. Goal behavior last checked: 2026-12-16 against Cl
 
 **When nobody can type `/goal`, do the work.** In a `claude -p` run, or as a subagent, use launch path 3: with run authority, work from the brief and say there is no native goal. Claude Code 2.1.349 showed no goal tool in `claude -p`. If the run was itself started with `/goal`, that goal is already set: work under it.
 
-**A goal tool may appear.** Some interactive versions may list `SetGoal` (`ProposeGoal` in 2.1.288) with `condition` and `ask_user`. It isn't in the public docs and may be gated. Use it only if it is listed and the user authorized the run. If no tool can read the goal back, don't call it active: state what you observed, such as "the user approved the goal", and let the user confirm with `/goal`.
+**A goal tool may appear.** Some interactive versions may list `SetGoal` (`ProposeGoal` in 2.1.288) with `condition` and `ask_user`. It isn't in the public docs and may be gated. It is the one exception to needing a full set of goal tools, because Claude Code judges completion itself. Use it only if it is listed, the user authorized the run and hasn't declined a native goal, and you know no goal is unfinished, since a new one replaces it. If you can't see the goal state, ask the user for the result of `/goal` first. If no tool can read the goal back, don't call it active: state what you observed, such as "the user approved the goal", and let the user confirm with `/goal`.
 
 For a requested headless handover, save the exact block to `goal.md` and provide:
 

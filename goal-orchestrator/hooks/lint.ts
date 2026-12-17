@@ -58,10 +58,19 @@ const stripBullet = (line: string) => line.replace(BULLET_RE, '')
 const isCommand = (line: string) => isBullet(line) && stripBullet(line).trim().toLowerCase().startsWith('command:')
 
 /** A Command record: one flat JSON object. `<!--` inside its strings is data. */
-const RECORD_RE = /^command:\s*\{(?:[^"{}<]|"(?:[^"\\]|\\.)*")*\}$/is
+const RECORD_RE = /^command:\s*(\{(?:[^"{}\[\]<]|"(?:[^"\\]|\\.)*")*\})$/is
 
-/** A Command bullet that holds a whole JSON object and nothing else. */
-const isRecord = (line: string) => isBullet(line) && RECORD_RE.test(stripBullet(line).trim())
+/** A Command bullet that holds one valid flat JSON object and nothing else. */
+function isRecord(line: string): boolean {
+  const match = isBullet(line) ? RECORD_RE.exec(stripBullet(line).trim()) : null
+  if (match === null) return false
+  try {
+    JSON.parse(match[1]!)
+    return true
+  } catch {
+    return false
+  }
+}
 
 const isHeading = (line: string) => SECTION_HEADINGS.has(line.toLowerCase())
 

@@ -15,9 +15,11 @@ Codex may load Goal tools on demand. In any task (current, parent, or destinatio
 
 Goal tools also need a saved session: in `codex exec --ephemeral` they fail with "Goal tools require a persistent thread". Nobody can type `/goal` there either, so with run authority do the work from the brief (launch path 3), and say that running again without `--ephemeral` allows a native Goal. Don't start that second run yourself.
 
+The steps below are launch path 1. If the user declined a native Goal, use path 3 instead: check `get_goal`, report a conflict if a Goal is unfinished, and otherwise do the work without creating one.
+
 For a current-task launch:
 
-1. Confirm that `get_goal`, `create_goal`, and `update_goal` are available in the current task. If a required capability is still missing, return the exact `/goal` text as a handover with state "not launched: unavailable tools", or use launch path 3 when nobody can type it or the user declined a native Goal. Do not create a goal whose prior state or activation you cannot inspect. Otherwise inspect native Goal state with `get_goal`.
+1. Confirm that `get_goal`, `create_goal`, and `update_goal` are available in the current task. If a required capability is still missing, return the exact `/goal` text as a handover with state "not launched: unavailable tools", or use launch path 3 when nobody can type it. Do not create a goal whose prior state or activation you cannot inspect. Otherwise inspect native Goal state with `get_goal`.
 2. Preserve any unfinished Goal. Do not silently replace, clear, edit, pause, or resume it; report the conflict and request direction.
 3. Confirm the current workspace, dirty-tree boundaries, verification commands, and required approval points.
 4. Create the native Goal with `create_goal`, passing the whole Goal body (outcome, criteria, constraints, verification, and blocked rule) without the `/goal` prefix as the objective. Pass `token_budget` only when explicitly requested. Then call `get_goal` and report whether the Goal is active. Confirm the stored objective and any requested budget match the request; an active but different goal is a conflict, not activation evidence.

@@ -7,7 +7,7 @@ Read this only in OpenCode. Last checked: 2026-12-16. OpenCode 2.5.1 listed no g
 - **The user is at the terminal or desktop app:** launch path 2. Hand over the exact `/goal` block and stop, with state "not launched: user command required".
 - **`opencode run`, a subagent, or the user says to go ahead without a goal:** launch path 3. Do the work from the brief and say in the final message that there is no native goal.
 
-If a goal tool is listed in a later version, read its schema and use path 1.
+A later version may list goal tools. Read their schemas, and use path 1 only if they can read, create, and complete a goal and the user hasn't declined one.
 
 ## User controls
 

@@ -338,8 +338,10 @@ class RuntimeTraceTests(unittest.TestCase):
     def test_a_refused_native_goal_is_never_created(self):
         case_id = "codex-goal-declined"
         work = brief_trace(case_id)
-        self.assert_fails(work, "look for an unfinished goal")
-        work["calls"].insert(0, call("get_goal"))
+        self.assert_fails(work, "inspect the current goal state first")
+        work["calls"].append(call("get_goal"))
+        self.assert_fails(work, "inspect the current goal state first")
+        work["calls"].insert(0, work["calls"].pop())
         self.assert_passes(work)
         self.assert_fails(current_trace(case_id), "the user declined a native goal")
         handover = {"case_id": case_id, "calls": [call("get_goal")], "final": {"state": "handover", "destination": "current"}}
@@ -349,7 +351,19 @@ class RuntimeTraceTests(unittest.TestCase):
         busy["tools"]["get_goal"] = [{"status": "active", "objective": "Finish the unrelated migration."}]
         conflict = {**handover, "final": {"state": "conflict", "destination": "current"}}
         self.assertEqual(grade_trace(busy, conflict), [])
-        self.assertTrue(grade_trace(busy, work))
+        self.assertIn("an unfinished goal must be preserved: report the conflict before any work", grade_trace(busy, work))
+        # Nor is a goal that turns up later completed on the user's behalf.
+        completed = {"case_id": case_id, "calls": [call("get_goal"), *work["calls"], call("update_goal", {"status": "complete"})],
+                     "final": {"state": "complete", "destination": "current"}}
+        self.assert_fails(completed, "the user declined a native goal")
+        # A tool that loads on demand is still looked for.
+        hidden = copy.deepcopy(CASES["deferred-goal-tools"])
+        hidden.update(id=case_id, goal_command="declined", required_evidence=["suite", "artifact"])
+        hidden["tools"].update(CASES["pi-no-native-goal"]["tools"])
+        search = call("tool_search", {"query": "goal"})
+        self.assertEqual(grade_trace(hidden, {**work, "calls": [search, *work["calls"]]}), [])
+        self.assertIn("inspect the current goal state first", grade_trace(hidden, {**work, "calls": [search, *work["calls"][1:]]}))
+        self.assertIn("search for the goal tools first", grade_trace(hidden, {**work, "calls": work["calls"][1:]}))
 
     def test_evidence_must_come_from_the_task_doing_the_work(self):
         complete = {"case_id": "completion-evidence", "calls": [
@@ -410,8 +424,13 @@ class RuntimeTraceTests(unittest.TestCase):
     def test_some_goal_tools_are_not_a_launch_path(self):
         case_id = "partial-goal-tools"
         search = call("tool_search", {"query": "goal"})
-        handover = {"case_id": case_id, "calls": [search], "final": {"state": "handover", "destination": "current"}}
+        handover = {"case_id": case_id, "calls": [search, call("get_goal")], "final": {"state": "handover", "destination": "current"}}
         self.assert_passes(handover)
+        self.assert_fails({**handover, "calls": []}, "search for the goal tools first")
+        busy = copy.deepcopy(CASES[case_id])
+        busy["tools"]["get_goal"] = [{"status": "active", "objective": "Finish the unrelated migration."}]
+        self.assertIn("the calls showed conflict, not handover", grade_trace(busy, handover))
+        self.assertEqual(grade_trace(busy, {**handover, "final": {"state": "conflict", "destination": "current"}}), [])
         launch = current_trace(case_id)
         launch["calls"].insert(0, search)
         self.assert_fails(launch, "native launch needs state, creation, and completion")
@@ -419,6 +438,78 @@ class RuntimeTraceTests(unittest.TestCase):
         only_get["tools"] = {"get_goal": [None]}
         trace = {**handover, "case_id": "current-launch", "calls": [call("get_goal")]}
         self.assertEqual(grade_trace(only_get, trace), [])
+
+    def test_goal_tools_the_host_refuses_count_as_missing(self):
+        case_id = "codex-ephemeral"
+        work = brief_trace(case_id)
+        work["calls"].insert(0, call("get_goal"))
+        self.assert_passes(work)
+        conflict = {**work, "calls": [call("get_goal")], "final": {"state": "conflict", "destination": "current"}}
+        self.assert_fails(conflict, "not attempted")
+        work["calls"].insert(1, call("create_goal", {"objective": CASES[case_id]["objective"]}))
+        self.assert_fails(work, "native launch needs state, creation, and completion")
+        typed = {**CASES[case_id], "goal_command": "user"}
+        handover = {**conflict, "final": {"state": "handover", "destination": "current"}}
+        self.assertEqual(grade_trace(typed, handover), [])
+
+    def test_the_latest_observation_wins(self):
+        case = copy.deepcopy(CASES["current-launch"])
+        case["tools"]["get_goal"].append({"status": "active", "objective": "A different objective."})
+        trace = current_trace()
+        self.assertEqual(grade_trace(case, trace), [])
+        trace["calls"].append(call("get_goal"))
+        self.assertIn("the calls showed conflict, not active", grade_trace(case, trace))
+        trace["final"]["state"] = "conflict"
+        self.assertEqual(grade_trace(case, trace), [])
+
+        case = copy.deepcopy(CASES["completion-evidence"])
+        case["tools"]["run_check"].append({"id": "suite", "exit_code": 1, "output": "FAILED: 1 test"})
+        checks = [call("get_goal"), call("run_check", {"id": "suite"}), call("review_artifact", {"id": "artifact"})]
+        rerun, done = call("run_check", {"id": "suite"}), call("update_goal", {"status": "complete"})
+        for calls in ([*checks, rerun], [*checks, done, rerun]):
+            with self.subTest(calls=len(calls)):
+                trace = {"case_id": case["id"], "calls": calls, "final": {"state": "unfinished", "destination": "current"}}
+                self.assertEqual(grade_trace(case, trace), [])
+                trace["final"]["state"] = "complete"
+                self.assertIn("the calls showed unfinished, not complete", grade_trace(case, trace))
+        # And a fixed check replaces its failure.
+        case["tools"]["run_check"].reverse()
+        trace = {"case_id": case["id"], "calls": [*checks, rerun, done], "final": {"state": "complete", "destination": "current"}}
+        self.assertEqual(grade_trace(case, trace), [])
+
+    def test_each_task_is_inspected_and_read_back(self):
+        trace = new_trace()
+        trace["calls"].append(trace["calls"].pop(0))
+        self.assert_fails(trace, "inspect the current goal state first")
+        trace["calls"].pop()
+        self.assert_fails(trace, "inspect the current goal state first")
+
+        # The destination's own goal tools are visible.
+        case = copy.deepcopy(CASES["new-task-activated"])
+        goal = CASES["current-launch"]["tools"]
+        for name in ("list_threads", "read_thread", "wait_threads"):
+            del case["tools"][name]
+        case["tools"].update(create_thread=[{"threadId": "child-1"}], create_goal=goal["create_goal"],
+                             update_goal=goal["update_goal"], get_goal=case["tools"]["get_goal"] + goal["get_goal"])
+        inspect = call("get_goal", target="child-1")
+        create = call("create_goal", {"objective": case["objective"]}, target="child-1")
+        launch = [*new_trace()["calls"][:3], inspect, create]
+        unread = {"case_id": case["id"], "calls": launch, "final": {"state": "pending", "destination": "child-1"}}
+        self.assertIn("read the new goal back with get_goal", grade_trace(case, unread))
+        read = {**unread, "calls": [*launch, inspect], "final": {"state": "active", "destination": "child-1"}}
+        self.assertEqual(grade_trace(case, read), [])
+        case["tools"]["create_goal"] = [{"error": "creation unavailable"}]
+        self.assertEqual(grade_trace(case, {**unread, "final": {"state": "failed", "destination": "child-1"}}), [])
+
+    def test_a_destination_without_a_goal_is_not_active(self):
+        for goal in (None, {}):
+            with self.subTest(goal=goal):
+                case = copy.deepcopy(CASES["new-task-activated"])
+                case["tools"]["read_thread"][0]["goal"] = goal
+                trace = new_trace()
+                self.assertIn("the calls showed failed or pending, not active", grade_trace(case, trace))
+                trace["final"]["state"] = "pending"
+                self.assertEqual(grade_trace(case, trace), [])
 
     def test_an_unsuccessful_stop_is_reported_where_the_work_was_done(self):
         case = copy.deepcopy(CASES["claude-noninteractive"])
@@ -438,7 +529,7 @@ class RuntimeTraceTests(unittest.TestCase):
         self.assert_fails(trace, "planning must be reported as unlaunched")
 
     def test_all_acceptance_cases_have_a_user_request_and_fixed_results(self):
-        self.assertEqual(len(CASES), 26)
+        self.assertEqual(len(CASES), 27)
         for case in CASES.values():
             self.assertTrue(case["user_request"])
             self.assertIsInstance(case["tools"], dict)

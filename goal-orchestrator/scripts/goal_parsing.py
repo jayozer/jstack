@@ -30,6 +30,7 @@ guessed, so a truncated block is never silent.
 
 from __future__ import annotations
 
+import json
 import os
 import re
 from pathlib import Path
@@ -77,7 +78,7 @@ BULLET_RE = re.compile(r"^(?:[-*+] |[0-9]+\. )")
 
 
 # A Command record: one flat JSON object. "<!--" inside its strings is data.
-RECORD_RE = re.compile(r'command:\s*\{(?:[^"{}<]|"(?:[^"\\]|\\.)*")*\}', re.IGNORECASE)
+RECORD_RE = re.compile(r'command:\s*(\{(?:[^"{}\[\]<]|"(?:[^"\\]|\\.)*")*\})', re.IGNORECASE)
 LINE_RE = re.compile(r"[^\r\n]*(?:\r\n|\r|\n)|[^\r\n]+")
 FENCE_RE = re.compile(r"(`{3,}(?!.*`)|~{3,})(.*)")
 # An HTML comment opener, or the inline code that may show one.
@@ -183,9 +184,18 @@ def _is_command(line: str) -> bool:
     return _is_bullet(line) and _strip_bullet(line).strip().lower().startswith("command:")
 
 
+def _not_json(constant: str) -> None:
+    raise ValueError(f"{constant} is not JSON")
+
+
 def _is_record(line: str) -> bool:
-    """True for a Command bullet that holds a whole JSON object and nothing else."""
-    return _is_bullet(line) and bool(RECORD_RE.fullmatch(_strip_bullet(line).strip()))
+    """True for a Command bullet that holds one valid flat JSON object and nothing else."""
+    match = RECORD_RE.fullmatch(_strip_bullet(line).strip()) if _is_bullet(line) else None
+    try:
+        # NaN and Infinity are not JSON; hooks/lint.ts rejects them too.
+        return bool(match) and isinstance(json.loads(match[1], parse_constant=_not_json, parse_int=str), dict)
+    except ValueError:
+        return False
 
 
 def _misplaced_command(lines: list[str]) -> int | None:
