@@ -95,6 +95,9 @@ EDGE_CASES = {
     "archived goal after a record with a trailing comma":
         '- ```sh\n  npm test\n  ```\n\n- Command: {"command": "npm test", "cwd": "<!-- archived",}\n'
         f"```text\n{GOAL}```\n-->\n",
+    "archived goal after a record with a hidden character":
+        '- ```sh\n  npm test\n  ```\n\n- Command: {"command": "npm test", "cwd": "<!-- archived\x1b[0m"}\n'
+        f"```text\n{GOAL}```\n-->\n",
     "comment opener inside a record, then an arrow":
         HEAD + CHECK.replace("exit 0", "no <!-- left") + "\nThe arrow --> is text.\n",
     "archived goal after a code fence in a quote": f"> ```sh\n> npm test\n\n<!-- archived\n{GOAL}\n-->\n",

@@ -369,6 +369,12 @@ export const EDGE_FIXTURES: GoalFixture[] = [
     diagnostics: [["HTML comment opened at line 5 may hide part of this goal, so no check runs; close it on its own line or remove it: '- Command: {\"command\": \"npm test\", \"cwd\": \"<!-- archived\",}'"]],
   },
   {
+    source: "archived goal after a record with a hidden character",
+    text: "- ```sh\n  npm test\n  ```\n\n- Command: {\"command\": \"npm test\", \"cwd\": \"<!-- archived\u001b[0m\"}\n```text\n/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"exit 0\"}\n```\n-->\n",
+    counts: [148],
+    diagnostics: [["HTML comment opened at line 5 may hide part of this goal, so no check runs; close it on its own line or remove it: '- Command: {\"command\": \"npm test\", \"cwd\": \"<!-- archived\ufffd[0m\"}'"]],
+  },
+  {
     source: "comment opener inside a record, then an arrow",
     text: "/goal Fix expiry.\n\nDone when:\n- It works.\n\nConstraints:\n- Keep the schema.\n\nVerification:\n- Command: {\"command\": \"true\", \"cwd\": \".\", \"evidence\": \"no <!-- left\"}\n\nThe arrow --> is text.\n",
     counts: [154],

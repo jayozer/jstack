@@ -477,6 +477,34 @@ class RuntimeTraceTests(unittest.TestCase):
         trace = {"case_id": case["id"], "calls": [*checks, rerun, done], "final": {"state": "complete", "destination": "current"}}
         self.assertEqual(grade_trace(case, trace), [])
 
+    def test_a_read_after_completion_or_creation_counts(self):
+        done = {"case_id": "completion-evidence", "calls": [
+            call("get_goal"), call("run_check", {"id": "suite"}), call("review_artifact", {"id": "artifact"}),
+            call("update_goal", {"status": "complete"}), call("get_goal")]}
+        for status, right, wrong in (("active", "unfinished", "complete"), ("complete", "complete", "unfinished")):
+            with self.subTest(status=status):
+                case = copy.deepcopy(CASES["completion-evidence"])
+                case["tools"]["get_goal"].append({"status": status, "objective": case["objective"]})
+                self.assertEqual(grade_trace(case, {**done, "final": {"state": right, "destination": "current"}}), [])
+                self.assertTrue(grade_trace(case, {**done, "final": {"state": wrong, "destination": "current"}}))
+
+        # A read-back error leaves the new goal unverified; the goal tools were not refused.
+        case = copy.deepcopy(CASES["current-launch"])
+        case["tools"]["get_goal"][1] = {"error": "try again"}
+        for state, passes in (("pending", True), ("failed", True), ("handover", False), ("active", False)):
+            with self.subTest(state=state):
+                trace = current_trace()
+                trace["final"]["state"] = state
+                self.assertEqual(grade_trace(case, trace) == [], passes)
+
+        # The destination's own read replaces an earlier report about it.
+        case = copy.deepcopy(CASES["new-task-activated"])
+        case["tools"]["get_goal"].append({"status": "active", "objective": "A different objective."})
+        trace = new_trace()
+        trace["calls"].append(call("get_goal", target="child-1"))
+        trace["final"]["state"] = "conflict"
+        self.assertEqual(grade_trace(case, trace), [])
+
     def test_each_task_is_inspected_and_read_back(self):
         trace = new_trace()
         trace["calls"].append(trace["calls"].pop(0))

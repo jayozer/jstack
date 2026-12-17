@@ -108,11 +108,14 @@ The current task is the default destination. A new task requires an explicit req
 
 ### Pick the launch path
 
-These rules come before any steps in a host reference. In explicit run mode, first check for a refusal: if the user says to go ahead without a native goal, use path 3 on any host, even where you could create one, and don't create or change a goal. Still read the current goal state first if you can. If a goal is unfinished, stop and report the conflict.
+These rules come before any steps in a host reference. In explicit run mode:
 
-Otherwise use the first path that fits. If goal tools aren't listed and the host has a tool search, search for them first. Tools the host refuses for this session, such as in a subagent or an unsaved session, count as missing.
+- **Look first.** If goal tools aren't listed and the host has a tool search, search for them. If any tool can read the goal state, read it before you choose a path. If this task has an unfinished goal, preserve it, stop, and report the conflict. An unfinished goal in a parent task doesn't block a new task the user asked for.
+- **Respect a refusal.** If the user says to go ahead without a native goal, use path 3 on any host, even where you could create one, and don't create or change a goal.
 
-1. **You can call goal tools that read, create, and complete a goal.** Having only some of them isn't enough, unless your host's reference makes an exception. Inspect the current state; if a goal is unfinished, preserve it and report the conflict. Otherwise create the goal from the whole approved body, with its criteria and verification, without the `/goal ` prefix. Read it back, then do the work under it. Report it active only after the read-back matches. If creation fails or the read-back differs, report that state; do not switch paths to hide it.
+Then use the first path that fits. Tools the host refuses for this session, such as in a subagent or an unsaved session, count as missing.
+
+1. **You can call goal tools that read, create, and complete a goal.** Having only some of them isn't enough, unless your host's reference makes an exception. Create the goal from the whole approved body, with its criteria and verification, without the `/goal ` prefix. Read it back, then do the work under it. Report it active only after the read-back matches. If creation fails or the read-back differs, report that state; do not switch paths to hide it.
 2. **Only the user can start a goal, by typing `/goal`.** Hand over the exact text and stop. Use path 3 instead when nobody can type it (a non-interactive run such as `claude -p` or `opencode run`, or you are a subagent).
 3. **There is no native goal.** Do the authorized work in this session from the brief. Say once, up front and in the launch record, that there is no native goal, so nothing continues the work after this session stops. Track the criteria with the host's to-do tool if it has one, and verify every one as in section 7. Never say a goal was created, is active, or was completed: report the result of the work.
 

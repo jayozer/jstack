@@ -62,6 +62,7 @@ const RECORD_RE = /^command:\s*(\{(?:[^"{}\[\]<]|"(?:[^"\\]|\\.)*")*\})$/is
 
 /** A Command bullet that holds one valid flat JSON object and nothing else. */
 function isRecord(line: string): boolean {
+  if (line.includes('\ufffd')) return false // stands for a hidden character, which JSON may not allow
   const match = isBullet(line) ? RECORD_RE.exec(stripBullet(line).trim()) : null
   if (match === null) return false
   try {

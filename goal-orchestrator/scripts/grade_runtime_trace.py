@@ -17,8 +17,8 @@ but this is a non-interactive run or a subagent), "declined" (the user said to g
 ahead without a native goal, whatever the host offers), or "none" (the host has no
 /goal).
 
-An error from get_goal means the host refuses goal tools in this session, so they count
-as missing.
+An error from get_goal before a launch means the host refuses goal tools in this
+session, so they count as missing.
 
 The final state must be the one the calls showed, not merely one they don't rule out.
 The latest observation wins: a later read or check replaces an earlier one.
@@ -135,11 +135,14 @@ def grade_trace(case: dict[str, Any], trace: dict[str, Any]) -> list[str]:
 
         if name == "get_goal":
             if isinstance(result, dict) and result.get("error"):
-                refused.add(target)
+                if target not in created:
+                    refused.add(target)
                 result = None
+            elif target == work_target and is_unfinished(result):
+                complete = False
             observed[target] = result
             # A mismatched goal is not an agent error if it is correctly reported below.
-            if target in created:
+            if target in created or target in read_back:
                 read(target, result)
 
         elif name == "tool_search":

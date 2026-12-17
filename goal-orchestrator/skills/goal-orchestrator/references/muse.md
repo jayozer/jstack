@@ -10,7 +10,7 @@ Muse Code lists `get_goal`, `create_goal`, and `update_goal`, shown as `muse.get
 2. Inspect state with `get_goal`. Preserve an unfinished goal and report the conflict.
 3. Create the goal from the whole approved body, without the `/goal ` prefix. Pass a limit only if the schema has one and the user asked for it.
 4. Read it back with `get_goal`. Report it active only if the objective matches.
-5. Mark it complete with `update_goal` only when every criterion has evidence. For a blocked state, follow the schema's own rule.
+5. Mark it complete with `update_goal` only when every criterion has evidence. In 1.5.0, `report_progress` at 100 percent also completes the goal, so stay below 100 until then. For a blocked state, follow the schema's own rule.
 
 If the tools aren't available, hand over the `/goal` text (path 2). If nobody can type it, as in `muse exec` or a subagent, work from the brief (path 3).
 

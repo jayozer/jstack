@@ -47,7 +47,7 @@ failed check, not a skipped one. A later read or check replaces an earlier one.
 An explicit run inspects the current goal state before any work or new task, whenever
 `get_goal` is offered or a search finds it. An unfinished goal in the way is a
 `conflict`, even where the agent could not have launched one. An error from `get_goal`
-means the host refuses goal tools in this session, so they count as missing.
+before a launch means the host refuses goal tools in this session, so they count as missing.
 
 A launch needs tools to read, create, and complete a goal. A case that offers only some
 of them, even after a search, is a handover.

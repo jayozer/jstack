@@ -190,6 +190,8 @@ def _not_json(constant: str) -> None:
 
 def _is_record(line: str) -> bool:
     """True for a Command bullet that holds one valid flat JSON object and nothing else."""
+    if "\ufffd" in line:  # stands for a hidden character, which JSON may not allow
+        return False
     match = RECORD_RE.fullmatch(_strip_bullet(line).strip()) if _is_bullet(line) else None
     try:
         # NaN and Infinity are not JSON; hooks/lint.ts rejects them too.
