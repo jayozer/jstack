@@ -1,23 +1,27 @@
 # jstack
 
 A Claude Code **plugin marketplace** for Goal Orchestrator, a skill that turns
-broad requests into measurable, verified goals. Add the marketplace once, then
-install the plugin globally or per-repo.
+broad requests into measurable, verified goals, and Blown Away, a skill that
+keeps improving a working visual build until its look is genuinely impressive.
+Add the marketplace once, then install either plugin globally or per-repo.
 
 **Supported hosts:** Claude Code and Codex.
 
-Goal Orchestrator also works as a standalone skill in Kimi Code, Muse Code,
+Goal Orchestrator and Blown Away also work as standalone skills in Kimi Code, Muse Code,
 OpenCode, Google Antigravity, Grok Build and Cursor, GitHub Copilot CLI, Pi, and
-other agents that load skills. It was tested live in Codex, Claude Code, Kimi Code,
+other agents that load skills. Goal Orchestrator was tested live in Codex, Claude Code, Kimi Code,
 Muse Code, and OpenCode, in non-interactive runs on one small bug fix; support for
 the rest comes from their docs. See
 [hosts and launch paths](goal-orchestrator/README.md#hosts-and-launch-paths).
+Blown Away uses the same standalone skill folders; see
+[install and confirm discovery](blown-away/README.md#install-and-confirm-discovery).
 
-## Plugin
+## Plugins
 
 | Plugin | What it is for | Skills | Start here |
 |---|---|---|---|
 | `goal-orchestrator` | Define measurable goals through Guided or Autonomous decisions, with explicit launch and verified completion. | `goal-orchestrator` | [README](goal-orchestrator/README.md) · [Usage guide](goal-orchestrator/GUIDE.md) |
+| `blown-away` | Keep improving a working game, 3D scene, or visual build through repeated passes until its look is genuinely impressive in its intended style. | `blown-away` | [README](blown-away/README.md) |
 
 ## Using Goal Orchestrator
 
@@ -40,7 +44,19 @@ The labels are ordinary prompt conventions. Bare invocation defaults to **Guided
 
 See the [usage walkthrough](goal-orchestrator/GUIDE.md#how-to-use-the-skill-in-codex) for commands, follow-up questions, budgets, route switching, and verification. [Invocation names](goal-orchestrator/README.md#install-and-confirm-discovery) and native launch controls differ by host.
 
-## Install via the marketplace (recommended)
+## Using Blown Away
+
+Use Blown Away after a first version already runs (a game, a 3D scene, a visual demo, a restyle or repaint) and you want the visuals pushed much further.
+
+In Codex:
+
+```text
+$blown-away Keep the current style. Budget: 4 passes. Don't settle until the look is genuinely impressive.
+```
+
+See the [Blown Away README](blown-away/README.md) for the loop, budget rules, and host install paths.
+
+## Install via the marketplace
 
 In Claude Code:
 
@@ -51,8 +67,9 @@ In Claude Code:
 # 2. Browse and install interactively...
 /plugin
 
-# ...or install it directly
+# ...or install a plugin directly
 /plugin install goal-orchestrator@jstack
+/plugin install blown-away@jstack
 ```
 
 Equivalent non-interactive CLI:
@@ -60,6 +77,7 @@ Equivalent non-interactive CLI:
 ```bash
 claude plugin marketplace add jayozer/jstack
 claude plugin install goal-orchestrator@jstack
+claude plugin install blown-away@jstack
 ```
 
 ### Choosing where it installs
@@ -80,58 +98,21 @@ scope from inside that repo, then commit the resulting `.claude/settings.json`.
 ```text
 /plugin marketplace update jstack   # pull the latest version
 /plugin uninstall goal-orchestrator@jstack
+/plugin uninstall blown-away@jstack
 ```
-
-### Migrating from `jay-marketplace`
-
-This marketplace was renamed from `jay-marketplace` to `jstack`. Installed plugins
-are recorded under the old name, so remove the old marketplace (this also
-uninstalls its plugins and deletes their saved options), add the new one, then
-reinstall Goal Orchestrator:
-
-```text
-/plugin marketplace remove jay-marketplace
-/plugin marketplace add jayozer/jstack
-/plugin install goal-orchestrator@jstack
-```
-
-If a repo's committed `.claude/settings.json` names `jay-marketplace`, reinstall
-at Project scope from inside that repo and commit the updated file.
-
-### Migrating from `agent-workflow-kit`
-
-The goal orchestration plugin was renamed to match its only skill. It was only
-ever published under the old marketplace name, so follow the
-[`jay-marketplace` steps](#migrating-from-jay-marketplace) above; they remove
-`agent-workflow-kit` and install `goal-orchestrator` in its place.
-
-Invocation depends on the host. In Codex the mention is unchanged:
-`$goal-orchestrator`. In Claude Code, plugin skills are namespaced by plugin
-name, so the marketplace command changed from
-`/agent-workflow-kit:goal-orchestrator` to `/goal-orchestrator:goal-orchestrator`.
-A manual copy into `~/.claude/skills/` is `/goal-orchestrator`. For a
-Project-scope installation, reinstall at that scope and commit the resulting
-`.claude/settings.json` update.
-
-| Goal Orchestrator installation | Invocation |
-| --- | --- |
-| Codex personal or project skill | `$goal-orchestrator` |
-| Claude Code personal/project copy | `/goal-orchestrator` |
-| Claude Code marketplace plugin | `/goal-orchestrator:goal-orchestrator` |
-| Kimi Code or Pi standalone skill | `/skill:goal-orchestrator` |
-| OpenCode standalone skill | `@goal-orchestrator`; in `opencode run`, write "Use the goal-orchestrator skill" |
-| Muse Code, Antigravity, Grok Build, Cursor, or Copilot CLI standalone skill | `/goal-orchestrator` |
 
 See the [Goal Orchestrator installation and validation guide](goal-orchestrator/README.md#install-and-confirm-discovery)
+and the [Blown Away installation guide](blown-away/README.md#install-and-confirm-discovery)
 for complete-copy commands and host discovery checks. These are distinct from
 launching a native goal; a displayed command is only a handover.
 
 ## Manual install (no marketplace)
 
-You can also copy the skill folder into your skills dir:
+You can also copy a skill folder into your skills dir:
 
 ```bash
 cp -R goal-orchestrator/skills/goal-orchestrator ~/.claude/skills/
+cp -R blown-away/skills/blown-away ~/.claude/skills/
 ```
 
 For Codex, copy a skill folder into `~/.agents/skills` for a personal install.
@@ -140,13 +121,16 @@ repo-scoped install, use a `.agents/skills` directory in the project. Confirm
 installation with the Skills UI, `/skills`, or a `$skill-name` mention; restart
 only if an update does not appear automatically.
 
+The same `~/.agents/skills` copy is the shared personal destination for Kimi Code,
+Muse Code, OpenCode, Antigravity, Grok Build, Cursor, Copilot CLI, and Pi.
+
 ## How the repo is organized
 
 ```text
 .claude-plugin/
-  marketplace.json          # lists the plugin + where it lives
+  marketplace.json          # lists the plugins + where they live
 
-goal-orchestrator/          # the plugin
+goal-orchestrator/          # the goal plugin
   .claude-plugin/
     plugin.json             # plugin manifest (name, version, metadata)
   skills/goal-orchestrator/
@@ -155,13 +139,26 @@ goal-orchestrator/          # the plugin
   hooks/                    # the Claude Code mod: goal panel and guard
   scripts/  examples/       # optional helpers and templates
   evals/    tests/          # checks
+
+blown-away/                 # the visual-iteration plugin
+  .claude-plugin/
+    plugin.json             # plugin manifest (name, version, metadata)
+  skills/blown-away/
+    SKILL.md                # the skill; auto-discovered
+    agents/openai.yaml      # Codex UI metadata
+  scripts/  tests/          # checks
 ```
 
 ## Validate before publishing
 
 ```bash
 claude plugin validate .                       # marketplace.json
-claude plugin validate ./goal-orchestrator     # the plugin
+claude plugin validate ./goal-orchestrator     # the goal plugin
+claude plugin validate ./blown-away            # the visual plugin
 ```
 
 `.github/workflows/ci.yml` runs the unit tests, content validation, smoke suite, and manifest validation on every push and pull request.
+
+## License
+
+jstack is open source under the [MIT License](LICENSE).

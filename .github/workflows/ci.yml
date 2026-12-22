@@ -26,10 +26,12 @@ jobs:
       - name: Unit tests
         run: |
           PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s goal-orchestrator/tests -p 'test_*.py' -v
+          PYTHONDONTWRITEBYTECODE=1 python3 -m unittest discover -s blown-away/tests -p 'test_*.py' -v
 
       - name: Content validation
         run: |
           PYTHONDONTWRITEBYTECODE=1 uv run --quiet --with pyyaml python goal-orchestrator/scripts/validate_skills.py --check-content
+          PYTHONDONTWRITEBYTECODE=1 uv run --quiet --with pyyaml python blown-away/scripts/validate_skills.py --check-content
 
       - name: Validate saved simulated runtime traces
         run: |
@@ -38,6 +40,7 @@ jobs:
       - name: Smoke suite
         run: |
           PYTHONDONTWRITEBYTECODE=1 bash goal-orchestrator/scripts/smoke_test.sh
+          PYTHONDONTWRITEBYTECODE=1 bash blown-away/scripts/smoke_test.sh
 
       - name: Mod parity fixtures are current
         run: |
@@ -54,6 +57,7 @@ jobs:
         run: |
           claude plugin validate .
           claude plugin validate ./goal-orchestrator
+          claude plugin validate ./blown-away
 
       - name: Mod type check
         run: |
