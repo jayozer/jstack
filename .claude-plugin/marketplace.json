@@ -5,7 +5,7 @@
     "email": "jayozer@gmail.com"
   },
   "metadata": {
-    "description": "Goal Orchestrator: turn broad requests into measurable, verified goals for coding agents.",
+    "description": "Goal Orchestrator and Blown Away: measurable goals, and repeated visual passes until a working build looks genuinely impressive.",
     "version": "1.0.0"
   },
   "plugins": [
@@ -15,6 +15,13 @@
       "description": "Turn broad requests into an execution-ready brief and a measurable goal, with explicit launch, selective delegation, and verified completion. Works in Codex, Claude Code, Kimi Code, Muse Code, OpenCode, and other coding agents.",
       "category": "workflow",
       "keywords": ["codex", "claude-code", "kimi", "muse", "opencode", "antigravity", "grok", "cursor", "copilot", "pi", "goals", "subagents", "orchestration", "planning"]
+    },
+    {
+      "name": "blown-away",
+      "source": "./blown-away",
+      "description": "Keep improving a working game, 3D scene, or visual build through repeated passes until its look is genuinely impressive in its intended style. Works in Codex, Claude Code, Kimi Code, Muse Code, OpenCode, and other coding agents.",
+      "category": "design",
+      "keywords": ["codex", "claude-code", "kimi", "muse", "opencode", "antigravity", "grok", "cursor", "copilot", "pi", "visuals", "games", "3d", "graphics", "iteration"]
     }
   ]
 }

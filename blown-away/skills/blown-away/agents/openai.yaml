@@ -1,0 +1,4 @@
+interface:
+  display_name: "Blown Away"
+  short_description: "Push a working visual build until its look is impressive"
+  default_prompt: "Use $blown-away to keep improving this working visual build until its look is genuinely impressive in its intended style. Agree a budget first, then run the loop."

@@ -1,0 +1,29 @@
+{
+  "name": "blown-away",
+  "description": "Keep improving a working game, 3D scene, or visual build through repeated passes until its look is genuinely impressive in its intended style. Works in Codex, Claude Code, Kimi Code, Muse Code, OpenCode, and other coding agents.",
+  "version": "1.0.0",
+  "author": {
+    "name": "Jay Ozer",
+    "email": "jayozer@gmail.com"
+  },
+  "homepage": "https://github.com/jayozer/jstack/tree/main/blown-away",
+  "repository": "https://github.com/jayozer/jstack",
+  "license": "MIT",
+  "keywords": [
+    "codex",
+    "claude-code",
+    "kimi",
+    "muse",
+    "opencode",
+    "antigravity",
+    "grok",
+    "cursor",
+    "copilot",
+    "pi",
+    "visuals",
+    "games",
+    "3d",
+    "graphics",
+    "iteration"
+  ]
+}

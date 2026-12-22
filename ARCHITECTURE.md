@@ -1,18 +1,22 @@
 # jstack Architecture
 
-jstack is a Claude Code plugin marketplace with one plugin, Goal Orchestrator. The
-skill inside it also works on its own in other coding agents.
+jstack is a Claude Code plugin marketplace with two plugins, Goal Orchestrator and
+Blown Away. The skills inside them also work on their own in other coding agents.
 
 ```text
-.claude-plugin/marketplace.json      lists the plugin
+.claude-plugin/marketplace.json      lists the plugins
         |
-        v
-goal-orchestrator/                   the plugin
+        +-- goal-orchestrator/           the goal plugin
+        |       |
+        |       +-- skills/goal-orchestrator/    shared skill + per-host references (every agent)
+        |       +-- hooks/                       goal panel and guard (Claude Code only)
+        |       +-- scripts/, examples/          optional helpers (full checkout only)
+        |       +-- evals/, tests/               checks
         |
-        +-- skills/goal-orchestrator/    shared skill + per-host references (every agent)
-        +-- hooks/                       goal panel and guard (Claude Code only)
-        +-- scripts/, examples/          optional helpers (full checkout only)
-        +-- evals/, tests/               checks
+        +-- blown-away/                  the visual-iteration plugin
+                |
+                +-- skills/blown-away/           shared skill + Codex UI metadata (every agent)
+                +-- scripts/, tests/             checks
 ```
 
 ## Goal Orchestrator
@@ -37,6 +41,18 @@ reviewed. Failed checks cannot become successful completion evidence.
 
 See the [Goal Orchestrator README](goal-orchestrator/README.md) and [usage guide](goal-orchestrator/GUIDE.md#how-to-use-the-skill-in-codex) for prompts, follow-up questions, and operational rules.
 
+## Blown Away
+
+**Purpose:** After a first version of a game, 3D scene, or visual build already runs, keep improving the look through repeated capture, plan, improve, and compare passes until it is genuinely impressive in its intended style.
+
+**Target style:** A named style from the user wins. An existing clear style is kept unless the user asks for a change. Otherwise the loop aims for photorealism and detail. Every pass is judged against that target.
+
+**Loop:** Baseline captures, a short plan, optional parallel work, verification against the same views, a style checklist, and a checkpoint of the best version so far. The loop stops when the user is blown away, two passes show no visible improvement, or the agreed budget is reached.
+
+**Standalone copies** include `SKILL.md` and `agents/openai.yaml`. The skill itself needs nothing installed.
+
+See the [Blown Away README](blown-away/README.md) for install paths on every supported host.
+
 ## Installation scopes
 
 Plugins can be installed at three scopes:
@@ -51,20 +67,24 @@ Plugins can be installed at three scopes:
 3. **Local scope:** Recorded in `.claude/settings.local.json` (gitignored)
    - Personal, repo-scoped choice not shared with team
 
-Other agents load a copy of `goal-orchestrator/skills/goal-orchestrator/`; see
-[install and confirm discovery](goal-orchestrator/README.md#install-and-confirm-discovery).
+Other agents load a copy of `goal-orchestrator/skills/goal-orchestrator/` or
+`blown-away/skills/blown-away/`; see
+[Goal Orchestrator install and confirm discovery](goal-orchestrator/README.md#install-and-confirm-discovery)
+and [Blown Away install and confirm discovery](blown-away/README.md#install-and-confirm-discovery).
 
 ## Platform adaptation
 
 - Goal Orchestrator keeps one shared planning skill and bundled references for Codex, Claude Code, Kimi Code, Muse Code, OpenCode, and other agents.
 - Each reference defines invocation, capability checks, launch/status/stop controls, delegation, and recovery for that host.
 - Without callable goal tools, the agent hands over the goal text or, when no one can start a goal, works from the brief and says so. Codex's blocked-turn rule, Claude's transcript evaluator, and Kimi's queued goals stay in their respective references.
+- Blown Away keeps one shared skill. Hosts discover it from the same skill folders Goal Orchestrator uses. Codex reads `agents/openai.yaml` for the Skills UI.
 
 ## Dependencies
 
-- The skill itself needs nothing installed.
-- The helper scripts and tests need Python 3.10 or newer and use only the standard
+- The skills themselves need nothing installed.
+- Goal Orchestrator's helper scripts and tests need Python 3.10 or newer and use only the standard
   library, except `validate_skills.py`, which needs `PyYAML` (`requirements-dev.txt`).
+- Blown Away's validator also needs `PyYAML` (`blown-away/requirements-dev.txt`).
 - No API keys are required.
 
 ## Validation
@@ -74,4 +94,5 @@ Other agents load a copy of `goal-orchestrator/skills/goal-orchestrator/`; see
 ```bash
 claude plugin validate .
 claude plugin validate ./goal-orchestrator
+claude plugin validate ./blown-away
 ```
